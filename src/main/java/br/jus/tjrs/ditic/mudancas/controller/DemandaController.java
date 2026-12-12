@@ -59,6 +59,11 @@ public class DemandaController {
         return servico.registrarTicket(id, req, u);
     }
 
+    @DeleteMapping("/mudancas/{id}/ticket")
+    public DemandaDtos.Resposta removerTicket(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado u) {
+        return servico.removerTicket(id, u);
+    }
+
     @PostMapping("/mudancas/{id}/subtickets")
     public DemandaDtos.Resposta incluirSubtickets(@PathVariable Long id, @RequestBody DemandaDtos.NovosSubtickets req, @AuthenticationPrincipal UsuarioLogado u) {
         return servico.incluirSubtickets(id, req, u);
@@ -87,7 +92,7 @@ public class DemandaController {
 
     @PostMapping("/mudancas/{id}/visto")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void visto(@PathVariable Long id) { servico.marcarVisto(id); }
+    public void visto(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado u) { servico.marcarVisto(id, u); }
 
     @GetMapping("/mudancas/{id}/custo")
     public DemandaDtos.Custo custo(@PathVariable Long id) { return precos.custo(id); }

@@ -215,7 +215,7 @@ em { font-style: normal; }
 .l-grade { display: grid; align-items: center; column-gap: 24px; grid-template-columns: minmax(200px, 1.15fr) minmax(0, 1.6fr) minmax(0, 1.05fr) minmax(0, .8fr) minmax(0, .75fr) minmax(0, .85fr); }
 .l-cab { padding: 0 30px 0 32px; height: 38px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); flex: none; }
 .l-cab .h-resp { text-align: right; }
-.rolagem { overflow-y: auto; padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #F5F7F7; }
+.rolagem { overflow-y: auto; padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 8px; background: #FAFBFC; }
 
 /* linha-card: uma linha só, com a cor da situação e uma faixa à esquerda */
 .linha-dem {
@@ -229,11 +229,15 @@ em { font-style: normal; }
 .linha-dem::before { content: ""; position: absolute; left: 3px; top: 9px; bottom: 9px; width: 4px; border-radius: 999px; background: var(--c-dot); transition: top .18s ease, bottom .18s ease; }
 .linha-dem:hover::before { top: 6px; bottom: 6px; }
 .linha-dem[data-sit="nova"]::before { background: #C9D0D8; }
+/* fundo da lista quase branco (#FAFBFC, cinza-ardósia; antes #F5F7F7, esverdeado): um contorno fino mantém as linhas brancas visíveis */
+.linha-dem { box-shadow: 0 0 0 1px #E8EBEF, 0 1px 2px rgba(16, 24, 40, .05); }
 .linha-dem:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15, 23, 35, .10), 0 1px 3px rgba(15, 23, 35, .06); }
 .linha-dem:active { transform: none; }
 .linha-dem[data-sit="acionada"], .det[data-sit="acionada"] { --c-bg: var(--acio-bg); --c-line: var(--acio-line); --c-ink: var(--acio-ink); --c-dot: var(--acio-dot); }
 .linha-dem[data-sit="concluida"], .det[data-sit="concluida"] { --c-bg: var(--conc-bg); --c-line: var(--conc-line); --c-ink: var(--conc-ink); --c-dot: var(--conc-dot); }
 .linha-dem[data-sit="cancelada"], .det[data-sit="cancelada"] { --c-bg: var(--canc-bg); --c-line: var(--canc-line); --c-ink: var(--canc-ink); --c-dot: var(--canc-dot); }
+/* na lista e nos post-its a Cancelada fica no branco da Pendente (o cinza dela se confundia com o fundo da lista) */
+.linha-dem[data-sit="cancelada"] { --c-bg: #FFFFFF; --c-line: var(--nova-line); }
 .linha-dem[data-sit="cancelada"] .local { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
 .linha-dem.destaque { box-shadow: 0 0 0 3px rgba(90,99,112,.28); }
 .linha-dem.destaque.pulsa { animation: destaque 1.6s ease-out 2; }
@@ -241,10 +245,11 @@ em { font-style: normal; }
 
 .cel { min-width: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; }
 .cel .ico { display: inline-flex; color: color-mix(in srgb, var(--c-ink) 45%, var(--faint)); }
-.sei { font-family: var(--f-mono); font-size: 12.5px; font-weight: 500; color: var(--ink-2); padding: 3px 8px; border-radius: 6px; background: color-mix(in srgb, var(--surface) 75%, transparent); border: 1px solid color-mix(in srgb, var(--c-line, var(--line)) 85%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sei { font-family: var(--f-mono); font-size: 12.5px; font-weight: 500; color: var(--ink-2); padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .c-sei { gap: 2px; }
 .mini-copia { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); opacity: 0; transition: opacity .12s, background-color .12s; }
-.linha-dem:hover .mini-copia, .mini-copia:focus-visible, .mini-copia.vis { opacity: 1; }
+/* na lista e nos post-its, o copiar só aparece com o cursor sobre o número (SEI ou ticket principal) ou sobre o próprio botão */
+:is(.sei, .tk-num, .pi-sei, .pi-tk > span):hover + .mini-copia, .mini-copia:hover, .mini-copia:focus-visible, .mini-copia.vis { opacity: 1; }
 .mini-copia:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--ink); }
 .local { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; letter-spacing: -.005em; }
 .c-data { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
@@ -342,7 +347,8 @@ body.ocupado, body.ocupado * { cursor: progress !important; }
 .conf-ico { width: 52px; height: 52px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--warn-bg); color: var(--warn-ink); box-shadow: 0 0 0 8px #FFFBF1; margin-bottom: 14px; }
 .confirma.perigo .conf-ico { background: var(--danger-soft); color: var(--danger); box-shadow: 0 0 0 8px #FFF8F7; }
 .confirma h2 { margin: 0; font-size: 18px; font-weight: 700; text-wrap: balance; }
-.confirma p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; max-width: 34ch; }
+/* o texto usa a largura da janela (antes, 34 caracteres por linha deixavam 3 linhas onde cabem 2); sem palavra sozinha na última linha */
+.confirma p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; text-wrap: pretty; }
 .conf-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 18px; }
 .conf-btns.um { grid-template-columns: 1fr; }
 /* as confirmações da Configuração têm o mesmo tamanho, com texto de uma ou de duas linhas */
@@ -571,6 +577,12 @@ textarea.txt { resize: none; }
 .tk-reg-num { font-size: 20px; font-weight: 600; color: var(--ink); letter-spacing: .02em; }
 .tk-reg-txt small { font-size: 12.5px; color: var(--conc-ink); }
 .tk-reg .btn-icone:hover { background: rgba(255,255,255,.7); }
+/* faixa do ticket registrado: meio-termo de altura (número em cima, "registrado em" embaixo, com menos folga) */
+.tk-reg { padding: 9px 12px 9px 14px; gap: 12px; }
+.tk-reg-ico { width: 32px; height: 32px; }
+.tk-reg-ico svg { width: 16px; height: 16px; }
+.tk-reg-txt { gap: 0; }
+.tk-reg-num { font-size: 18px; line-height: 1.35; }
 .l2-tk { color: var(--conc-ink); font-weight: 600; }
 .l2-sem { color: var(--faint); }
 
@@ -590,6 +602,10 @@ textarea.txt { resize: none; }
 /* inclusão no topo do bloco; a lista cresce abaixo sem empurrar os campos */
 .bloco-barra { padding: 14px 16px; background: var(--surface-3); border-bottom: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 8px; }
 .bloco-barra .campo > label { font-size: 12px; font-weight: 600; color: var(--muted); }
+/* Subtickets: o botão Incluir subticket no cabeçalho abre a faixa do formulário acima da lista */
+.bloco-aside:has(.btn-inc-sub) { display: inline-flex; align-items: center; gap: 12px; }
+.btn-inc-sub { height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12.5px; font-weight: 600; }
+.btn-inc-sub svg { width: 14px; height: 14px; }
 .add-sub { grid-template-columns: 150px minmax(0, 1.1fr) minmax(0, 1fr) auto; align-items: end; }
 
 .tabela-bloco .bloco-corpo .tabela th { background: var(--surface); }
@@ -640,8 +656,8 @@ textarea.txt { resize: none; }
 
 .l-cab > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* na lista, o botão de copiar só ocupa espaço quando aparece */
-.c-sei .mini-copia { width: 0; overflow: hidden; transition: width .12s, opacity .12s; }
-.linha-dem:hover .c-sei .mini-copia, .c-sei .mini-copia:focus-visible { width: 24px; }
+.c-sei .mini-copia, .c-tk .mini-copia { width: 0; padding: 0; overflow: hidden; transition: width .12s, opacity .12s; }
+:is(.c-sei, .c-tk) :is(.sei, .tk-num):hover + .mini-copia, :is(.c-sei, .c-tk) .mini-copia:is(:hover, :focus-visible) { width: 24px; }
 
 /* filtros: pesquisa mais curta, três filtros alinhados à direita */
 .filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -670,6 +686,19 @@ textarea.txt { resize: none; }
 .sobre-id { display: flex; flex-direction: column; gap: 2px; padding-bottom: 14px; border-bottom: 1px solid var(--line-2); }
 .sobre-nome { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
 .sobre-ver { margin: 0; font-size: 13px; color: var(--muted); }
+/* a revisão vigente abre a lista de revisões */
+.link-rev { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 3px; cursor: pointer; }
+.link-rev:hover { text-decoration-color: currentColor; }
+.revisoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rev { position: relative; padding: 0 0 20px 24px; }
+.rev::before { content: ""; position: absolute; left: 4px; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: #C9D0D8; }
+.rev:not(:last-child)::after { content: ""; position: absolute; left: 8px; top: 20px; bottom: 2px; width: 1px; background: var(--line-2); }
+.rev.vigente::before { background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.rev-cab { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.rev-num { font-size: 14px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rev-data { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rev-selo { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.rev ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #525C69; }
 .termos { display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; line-height: 1.6; color: #525C69; }
 .termos h3 { margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
 .termos p { margin: 0; }
@@ -884,6 +913,7 @@ textarea.txt { resize: none; }
 .postit[data-sit="acionada"] { --c-bg: var(--acio-bg); --c-line: var(--acio-line); --c-ink: var(--acio-ink); --c-dot: var(--acio-dot); }
 .postit[data-sit="concluida"] { --c-bg: var(--conc-bg); --c-line: var(--conc-line); --c-ink: var(--conc-ink); --c-dot: var(--conc-dot); }
 .postit[data-sit="cancelada"] { --c-bg: var(--canc-bg); --c-line: var(--canc-line); --c-ink: var(--canc-ink); --c-dot: var(--canc-dot); }
+.postit[data-sit="cancelada"] { --c-bg: #FFFFFF; --c-line: var(--nova-line); }
 .postit[data-sit="nova"] .selo { background: #F1F3F5; }
 .postit[data-sit="cancelada"] .pi-local { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }
 .postit[data-sit="cancelada"] .pi-desc { opacity: .75; }
@@ -958,7 +988,7 @@ textarea.txt { resize: none; }
 @media (max-width: 560px) { .grade-ini { grid-template-columns: minmax(0, 1fr); } .grade-ini > :nth-child(2) { grid-row: auto; } }
 .txt-desc { min-height: 0; }
 /* post-its sem o pontilhado de fundo */
-.rolagem.postits { background-image: none; background-color: #F5F7F7; }
+.rolagem.postits { background-image: none; background-color: #FAFBFC; }
 .grade-ini label { white-space: nowrap; }
 
 /* ------------------------------------------------------------------ controles iguais em qualquer navegador
@@ -1303,6 +1333,10 @@ button.mv-dem:hover { border-color: var(--accent); color: var(--accent); }
   .aba-sep { margin: 0 2px; }
 }
 .btn-auth { min-width: 112px; padding: 0 20px 0 16px; gap: 8px; justify-content: center; }
+/* Ajuda sem login: botão redondo com a altura e o fundo do Entrar, à esquerda dele; ícone de 24 px com margem */
+.btn-ajuda { width: 34px; height: 34px; padding: 0; margin-right: 8px; border-radius: 999px; border: 1px solid rgba(90,99,112,.18); background: rgba(90,99,112,.08); color: var(--accent); }
+.btn-ajuda:hover { color: var(--ink); background: rgba(90,99,112,.14); border-color: rgba(90,99,112,.28); }
+.btn-ajuda svg { width: 24px; height: 24px; }
 /* sem "Todas": as encerradas (Concluídas e Canceladas) vão para a ponta direita, separadas das em desenvolvimento */
 .sit-abas .aba-sep.aba-grupo { margin-left: auto; display: block; }
 @media (max-width: 900px) { .sit-abas .aba-sep.aba-grupo { margin-left: 3px; } }
@@ -1343,6 +1377,13 @@ button.mv-dem:hover { border-color: var(--accent); color: var(--accent); }
 .linha-atend-det .trava-grupo .form-label { white-space: nowrap; }
 .rolagem.postits:has(> .vazio-lista) { display: flex; flex-direction: column; }
 .conf-motivo { width: 100%; margin-top: 12px; text-align: left; }
+/* Marcar como Acionada: o agendamento confirmado na própria janela, início, conclusão e hora numa linha só */
+.conf-agenda { width: 100%; margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr 104px; gap: 12px; text-align: left; }
+.conf-agenda .campo { min-width: 0; }
+.modal-p.conf-larga { max-width: 520px; }
+.conf-agenda .form-label { white-space: nowrap; }
+.conf-agenda .data-campo .form-control { padding-right: 36px; }
+.conf-agenda .erro { grid-column: 1 / -1; }
 .conf-motivo .txt { min-height: 72px; }
 .lx-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-2); }
 .lx-item:last-child { border-bottom: 0; }
@@ -1394,11 +1435,6 @@ button.mv-dem:hover { border-color: var(--accent); color: var(--accent); }
 .c-ag { flex-wrap: wrap; row-gap: 2px; }
 @media (max-width: 1280px) { .c-ag .prazo { display: inline; } }
 @media (min-width: 900px) and (max-width: 1100px) { .l-grade { grid-template-columns: minmax(180px, 1.05fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(128px, .95fr) minmax(0, .75fr); } }
-
-/* ---------------------------------------------------------------- Nova com a Data de Início alcançada e sem acionamento */
-.linha-dem.nv-venc { box-shadow: 0 0 0 1px var(--danger-line), 0 1px 3px rgba(16, 24, 40, .08); }
-.linha-dem.nv-venc:hover { box-shadow: 0 0 0 1px var(--danger-line), 0 8px 20px rgba(15, 23, 35, .10), 0 1px 3px rgba(15, 23, 35, .06); }
-.postit.nv-venc { filter: drop-shadow(0 0 1px #E0675E) drop-shadow(0 0 .5px #E0675E) drop-shadow(0 6px 8px rgba(16,24,40,.10)); }
 
 /* ---------------------------------------------------------------- usuário de cada pessoa na Equipe */
 .eq-usr { font-size: 11.5px; color: var(--muted); font-weight: 400; }
@@ -1679,6 +1715,8 @@ button.mv-dem:hover { border-color: var(--accent); color: var(--accent); }
 .tabela tr.sub-desc .rotulo-l { margin-bottom: 4px; }
 .tabela tr.sub-desc textarea { resize: none; font-size: 13px; }
 .sub-desc-txt { margin: 0; font-size: 13px; color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sub-desc-txt .vazia { color: var(--faint); }
+.tabela tr.sub-desc .rotulo-l span.form-label { font-weight: 600; color: var(--ink); }
 .grade-resp[aria-invalid="true"] .tile-resp { border-color: var(--bs-form-invalid-border-color, #dc3545); }
 /* post-its: a mesma folga (16 px) nas quatro bordas e entre eles; com 4 colunas, as 2 fileiras ocupam toda a altura */
 .rolagem.postits { padding: 16px; gap: 16px; }
@@ -1724,25 +1762,26 @@ button.mv-dem:hover { border-color: var(--accent); color: var(--accent); }
 .det-l2 { line-height: 20px; }
 .det-l2 .mini-copia { width: 20px; height: 20px; }
 .det-l2 .mini-copia, .det-l2 .l2-tk + .mini-copia { margin-left: -10px; }
-/* barra do card: abas à esquerda e a trilha do fluxo à direita (o status saiu do lado do título) */
+/* barra do card: abas à esquerda e o botão da etapa à direita (o status fica no selo ao lado do título) */
 .det-barra { flex: none; display: flex; align-items: stretch; gap: 16px; padding: 4px 20px 0; border-bottom: 1px solid #ECEEF1; }
 .det-barra .abas { flex: 1 1 auto; min-width: 0; padding: 0; border-bottom: 0; }
 .st-trilha { flex: none; display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.st-pontos { display: inline-flex; align-items: center; }
-.st-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #C3CAD2; background: var(--surface); box-sizing: border-box; }
-.st-ponto.feito { background: var(--c-dot); border-color: var(--c-dot); }
-.st-ponto.atual { width: 10px; height: 10px; background: var(--c-dot); border-color: var(--c-dot); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-dot) 22%, transparent); }
-.st-ponto.alvo { border: 1.5px dashed var(--ink-2); background: var(--surface); box-shadow: none; }
-.st-linha { width: 12px; height: 1.5px; background: #D5DAE0; }
-.st-linha.feita { background: var(--c-dot); }
-.st-nome { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
-.st-nome svg { width: 13px; height: 13px; opacity: .7; }
 .st-trilha .st-nota { font-size: 12px; color: var(--muted); }
-.st-acao { height: 28px; padding: 0 12px; border: 1px solid var(--line-inp); border-radius: var(--r); background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+/* botão da etapa: Voltar para Pendente (branco), Marcar como Acionada (amarelo) e Concluir demanda (verde) */
+.st-acao { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--line-inp); border-radius: var(--r); background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .st-acao:hover { border-color: #A9B1BB; background: #F4F6F8; color: var(--ink); }
+.st-acao.st-acionar { background: var(--acio-forte); border-color: var(--acio-forte); color: #3D2C00; }
+.st-acao.st-acionar:hover { background: #D9AA14; border-color: #D9AA14; color: #3D2C00; }
+.st-acao.st-concluir { background: #2F7D4F; border-color: #2F7D4F; color: #FFFFFF; }
+.st-acao.st-concluir:hover { background: #276B43; border-color: #276B43; color: #FFFFFF; }
+.st-acao svg { width: 14px; height: 14px; }
 .st-alvo { font-size: 12.5px; font-weight: 600; color: var(--acio-ink, var(--ink-2)); white-space: nowrap; }
 .st-trilha .btn-mini { width: 24px; height: 24px; margin-left: -6px; }
-@media (max-width: 899px) { .st-pontos, .st-trilha .st-nota { display: none; } }
+/* selo do status ao lado do nome do foro (o mesmo do post-it) */
+.det-l1 .det-selo { flex: none; }
+.det-selo svg { width: 12px; height: 12px; margin-left: -2px; }
+.det[data-sit="nova"] .det-selo { background: #F1F3F5; }
+.det[data-sit="cancelada"] .det-selo::before { display: none; }
 @media (max-width: 700px) { .det-barra { padding-left: 12px; padding-right: 12px; gap: 8px; } .st-acao { padding: 0 8px; } }
 /* ---------------------------------------------------------------- complexidade (Baixa / Normal / Alta) */
 /* gráfico de 3 barras verticais em degraus: acende 1, 2 ou 3; a cor sobe de cinza para âmbar e vermelho */
@@ -1803,3 +1842,192 @@ button.mv-dem:hover { border-color: var(--accent); color: var(--accent); }
 }
 /* descrição do subticket (até 1000 caracteres): cresce até 220 px e depois rola */
 textarea.txt.txt-sub { max-height: 220px; overflow-y: auto; }
+
+/* post-it: as bolinhas de aviso (azul: novidade; vermelha: início chegou sem acionar) ficam dentro, antes do SEI */
+.postit .pi-topo .nv-ponto, .postit .pi-topo .nv-ponto.par.venc { position: static; flex: none; width: 8px; height: 8px; margin: 0 -2px 0 2px; box-shadow: 0 0 0 3px rgba(47, 127, 234, .16); }
+.postit .pi-topo .nv-ponto.venc { box-shadow: 0 0 0 3px rgba(180, 35, 24, .16); }
+.postit .pi-topo .cx { margin-left: auto; }
+
+/* X de fechar alinhado com a linha do título (título de 26 px de altura, botão de 32 px) */
+.modal-header, .det-cab { align-items: flex-start; }
+.modal-header > .btn-icone, .det-cab > .btn-icone { flex: none; margin-top: -3px; }
+/* rodapé dos modais mais baixo que antes (69 px): 56 px, com botões de 36 px e 10 px de folga */
+@media (min-width: 701px) {
+  .modal-footer, .det-pe { min-height: 56px; padding-top: 0; padding-bottom: 0; }
+  .modal-footer .btn, .det-pe .btn { height: 36px; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; }
+  .modal-footer .btn-lg, .det-pe .btn-lg { font-size: 14px; padding-left: 16px; padding-right: 16px; }
+}
+@media (max-height: 820px) and (min-width: 701px) {
+  .modal-footer, .det-pe { min-height: 50px; }
+  .modal-footer .btn, .det-pe .btn { height: 34px; }
+}
+/* lista em barras: um pouco mais de espaço entre a faixa lateral, a bolinha de aviso e o número do SEI
+   (o cabeçalho da lista acompanha, para as colunas continuarem alinhadas) */
+@media (min-width: 900px) {
+  .linha-dem { padding-left: 28px; }
+  .l-cab { padding-left: 38px; }
+  .linha-dem .nv-ponto { left: 12px; }
+}
+/* barra do topo com 64 px (era 56): os controles de 36 px ficam com 14 px de respiro (a marca tem 38 px) em cima e embaixo, na mesma
+   grade de 8 px do resto da tela. No celular continua com 56 px */
+@media (min-width: 701px) { .topo-in { min-height: 64px; padding-top: 13px; padding-bottom: 13px; } }
+/* subtickets: o + (ou -) que abre a descrição fica na primeira coluna, à esquerda da Empresa */
+.tabela .th-exp, .tabela .td-exp { width: 44px; padding-right: 0; }
+.tabela .td-exp .btn-icone { margin-left: -6px; }
+/* descrição opcional na inclusão do subticket: linha inteira abaixo dos campos, aberta ao escolher a empresa */
+.add-sub .campo-sdesc { grid-column: 1 / -1; }
+.add-sub .campo-sdesc[hidden] { display: none; }
+.add-sub .campo-sdesc textarea { resize: none; font-size: 13px; min-height: 96px; }
+/* cabeçalho do card com o fundo suave do status, o mesmo do post-it (Pendente fica branco, como o post-it; a
+   Cancelada fica cinza claro); a linha de baixo ganha o tom da borda do status e o selo continua dizendo o nome */
+.det > .det-cab { background: color-mix(in srgb, var(--c-bg) 45%, #FFFFFF); border-bottom-color: var(--c-line); border-top-left-radius: var(--bs-modal-inner-border-radius); border-top-right-radius: var(--bs-modal-inner-border-radius); }
+.det[data-sit="nova"] > .det-cab { background: #FFFFFF; border-bottom-color: #ECEEF1; }
+/* linha abaixo do cabeçalho do card: 3 px no tom forte do status (o mesmo da faixa lateral da lista e do ponto do
+   selo), separando com firmeza o cabeçalho do conteúdo; a Pendente fica num cinza médio */
+.det > .det-cab { border-bottom-width: 3px; border-bottom-color: var(--c-dot); }
+.det[data-sit="nova"] > .det-cab { border-bottom-color: #C9D0D8; }
+/* Relatório: os 4 serviços realizados distribuídos na largura, o primeiro na borda esquerda e o último na direita */
+.relat .rl-servs { justify-content: space-between; gap: 8px 16px; }
+@media (max-width: 575.98px) { .relat .rl-servs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Relatório: checks da soma; o da Infraestrutura depende do da WECOM (recuado e esmaecido sem ela) */
+.rl-somas { display: flex; flex-direction: column; gap: 8px; }
+.rl-somas .rl-dep { padding-left: 26px; }
+.rl-ck.esmaecido { opacity: .45; cursor: not-allowed; }
+.rl-ck.esmaecido input { cursor: not-allowed; }
+
+/* ---------------------------------------------------------------- medidas comuns de todos os modais
+   Uma grade só, a partir da FAIXA de 48 px (a barra das abas do card e o cabeçalho de cada caixa):
+   - CABEÇALHO: 96 px (2 faixas). Título (linha de 24 px) + 8 px + linha de dados/subtítulo (20 px) = 52 px,
+     com 22 px em cima e embaixo, que somados ao respiro da própria letra dão os mesmos 24 px da calha.
+     Sem subtítulo, o título fica no meio. O X fica na linha do título, com o desenho alinhado à calha da direita.
+   - CALHA: 24 px (meia faixa), igual nos lados e na vertical: margens de cabeçalho, abas, corpo e rodapé,
+     espaço entre as caixas e da última caixa até o rodapé. Dentro das caixas: 16 px (menos que fora, para agrupar).
+   - RODAPÉ: 56 px (como antes).
+   Telas baixas (até 820 px de altura): faixa 40, cabeçalho 80, calha 16. Celular: calha 16. */
+.modal-content { --calha: 24px; --faixa: 48px; --cab: 96px; }
+@media (max-height: 820px) and (min-width: 701px) { .modal-content { --calha: 16px; --faixa: 40px; --cab: 80px; } }
+@media (max-width: 700px) { .modal-content { --calha: 16px; } }
+.modal-header, .det-cab { box-sizing: border-box; min-height: var(--cab); align-items: flex-start; padding: calc((var(--cab) - 52px) / 2) calc(var(--calha) - 12px) 0 var(--calha); }
+.modal-header h2, .det-l1 h2 { line-height: 24px; }
+.det-l1 { min-height: 24px; align-items: center; }
+.modal-header p { margin-top: 8px; line-height: 20px; }
+.det-id { gap: 8px; }
+.modal-header > .btn-icone, .det-cab > .btn-icone { margin-top: -4px; }
+.modal-header:not(:has(p, .det-l2)) { align-items: center; padding-top: 0; }
+.modal-header:not(:has(p, .det-l2)) > .btn-icone { margin-top: 0; }
+/* barra das abas do card: uma faixa; o texto da primeira aba e o botão da etapa nas calhas */
+.det-barra { box-sizing: border-box; height: var(--faixa); padding: 0 var(--calha); }
+.det-barra .abas .nav-link { height: calc(var(--faixa) - 1px); }
+.det-barra .abas .nav-link:first-child { margin-left: -10px; }
+/* corpo: a calha em volta e entre as caixas; a última caixa vai até o rodapé */
+.modal-body, .det-corpo, .corpo-blocos { padding: var(--calha); gap: var(--calha); }
+.pilha-blocos { gap: var(--calha); }
+#form-dados { display: flex; flex-direction: column; }
+#form-dados > .pilha-blocos { flex: 1 0 auto; }
+.pilha-blocos > .bloco:last-child { flex: 1 0 auto; }
+.bloco-cab, .det .bloco-cab { min-height: var(--faixa); }
+/* rodapé: botões nas calhas; o "Mais ações" do card recua a própria folga para os pontos ficarem na calha */
+.modal-footer, .det-pe { padding-left: var(--calha); padding-right: var(--calha); }
+.det-pe .btn-suave[data-acao="menu-mais"] { margin-left: -18px; }
+/* card, Nova Demanda e Equipe: 1140 × 816 (eram 800), para o Detalhes caber inteiro com a calha de 24 px */
+@media (min-width: 701px) { .det, .modal-content.modal-n, .modal-content.equipe { height: min(816px, 100%); } }
+/* a última caixa de cada modal vai até o rodapé (a calha de baixo fica sempre igual) */
+.modal-body > .bloco:last-child { flex: 1 0 auto; }
+/* rodapé: um botão-link no começo (ex.: Voltar) recua a própria folga para o texto ficar na calha */
+.modal-footer > .btn-link:first-child:not(.btn-suave) { margin-left: -16px; }
+
+/* bolinhas das pessoas: linha de 1 (a caixa da letra fica no meio da bolinha; com a linha de 1,45 o arredondamento
+   deixava as iniciais 1 px acima do centro nas de 28 e 18 px) */
+.avatar { line-height: 1; }
+/* números do SEI e do ticket na mesma fonte do resto da linha (lista, post-it e cabeçalho do card), com algarismos de largura igual */
+.sei, .pi-sei, .det-l2 .mono, .tk-num, .pi-tk > span { font-family: var(--f-sans); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.sei { font-size: 13px; }
+.pi-sei, .pi-tk { font-size: 12px; }
+
+/* ---------------------------------------------------------------- Ajuda (do tamanho das Informações do Sistema) */
+.ajuda { height: min(851px, 100%); }
+.ajuda .modal-body { gap: 28px; }
+.aj-indice { display: flex; flex-wrap: wrap; gap: 8px; }
+.aj-chip { height: 30px; padding: 0 12px; border: 1px solid var(--line-inp); border-radius: 999px; background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.aj-chip:hover { border-color: #A9B1BB; background: #F4F6F8; color: var(--ink); }
+.aj-sec { display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 24px; }
+.aj-sec h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+.aj-sec p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #525C69; }
+.aj-st[data-sit="nova"] { --c-ink: var(--nova-ink); --c-dot: var(--nova-dot); }
+.aj-st[data-sit="acionada"] { --c-ink: var(--acio-ink); --c-dot: var(--acio-dot); }
+.aj-st[data-sit="atendimento"] { --c-ink: var(--aten-ink); --c-dot: var(--aten-dot); }
+.aj-st[data-sit="pendente"] { --c-ink: var(--pend-ink); --c-dot: var(--pend-dot); }
+.aj-st[data-sit="concluida"] { --c-ink: var(--conc-ink); --c-dot: var(--conc-dot); }
+.aj-st[data-sit="cancelada"] { --c-ink: var(--canc-ink); --c-dot: var(--canc-dot); }
+.aj-st[data-sit="nova"] .selo { background: #F1F3F5; }
+.aj-st[data-sit="cancelada"] .selo::before { display: none; }
+.aj-st .selo svg { width: 12px; height: 12px; margin-left: -2px; }
+.aj-tab-wrap { border: 1px solid #E6E9ED; border-radius: var(--r-lg); overflow: hidden; }
+.aj-tab { width: 100%; border-collapse: collapse; font-size: 13px; color: #525C69; }
+.aj-tab th { padding: 10px 12px; background: var(--surface-3); font-size: 12px; font-weight: 600; color: var(--muted); text-align: left; border-bottom: 1px solid var(--line-2); }
+.aj-tab td { padding: 10px 12px; vertical-align: top; line-height: 1.5; border-bottom: 1px solid var(--line-2); }
+.aj-tab tr:last-child td { border-bottom: 0; }
+.aj-tab td:first-child { white-space: nowrap; }
+.aj-fx { width: 100%; height: auto; display: block; margin: 4px 0; }
+.aj-fx .fx-rot { font-size: 12.5px; font-weight: 700; font-family: var(--f-sans); }
+.aj-fx .fx-seta { fill: none; stroke: #8A939E; stroke-width: 1.5; }
+.aj-fx .fx-volta { stroke-dasharray: 5 4; }
+.aj-fx .fx-canc { stroke: var(--canc-dot); }
+.aj-fx .fx-chave { fill: none; stroke: #C9D0D8; stroke-width: 1.5; }
+.aj-fx .fx-ponta { fill: #8A939E; }
+.aj-fx .fx-num { fill: #FFFFFF; stroke: var(--accent); stroke-width: 1.5; }
+.aj-fx .fx-num-t { font-size: 11px; font-weight: 700; font-family: var(--f-sans); fill: var(--accent); }
+.aj-passos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; font-size: 13px; line-height: 1.5; color: #525C69; }
+.aj-passos li { display: flex; gap: 10px; align-items: flex-start; }
+.aj-n { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent); font-size: 11px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; margin-top: 0; }
+.aj-passos b, .aj-lista b { color: var(--ink-2); }
+.aj-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.6; color: #525C69; }
+.aj-lista li { display: flex; gap: 10px; align-items: flex-start; }
+.aj-lista.simples li { display: list-item; margin-left: 18px; list-style: disc; }
+.aj-bola { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; }
+.aj-bola.azul { background: #2F7FEA; box-shadow: 0 0 0 3px rgba(47, 127, 234, .16); }
+.aj-bola.verm { background: #B42318; box-shadow: 0 0 0 3px rgba(180, 35, 24, .16); }
+.aj-bola.cinza { background: #C9D0D8; }
+.aj-caso { padding: 14px 16px; border: 1px solid #E6E9ED; border-radius: var(--r-lg); background: var(--surface); }
+.aj-caso h4 { margin: 0 0 6px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+@media (max-width: 700px) { .aj-passos { grid-template-columns: minmax(0, 1fr); } .aj-tab th:nth-child(2), .aj-tab td:nth-child(2) { display: none; } }
+/* botão da etapa no eixo da barra das abas: centrado nos 48 px inteiros (a linha de baixo não conta), 10 px em cima e embaixo */
+.det-barra .st-trilha { margin-bottom: -1px; }
+/* alturas do projeto numa escala só: 36 px (controles da página, cabeçalho da lista e cabeçalho das tabelas),
+   48 px (faixas: abas do card, cabeçalho das caixas, linhas da lista e linhas da Configuração), 64 px (topo) e
+   96 px (cabeçalho dos modais) */
+.tabela thead th, .aj-tab thead th { height: 36px; padding-top: 0; padding-bottom: 0; vertical-align: middle; white-space: nowrap; }
+.cfg-tab th, .cfg-tab td { white-space: nowrap; }
+.cfg-tab tbody td { height: 48px; padding-top: 0; padding-bottom: 0; }
+@media (min-width: 701px) {
+  .modal-content.config { max-width: 1140px; height: min(816px, 100%); }
+  .topo-in { height: 64px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+/* linhas das tabelas dentro das caixas (subtickets, Equipe): no mínimo uma faixa de 48 px */
+.tabela-bloco .tabela tbody td { height: 48px; padding-top: 0; padding-bottom: 0; }
+/* descrição aberta: a linha do subticket e a da descrição ganham o mesmo cinza clarinho (lê-se como um ticket só), e a
+   caixa de texto fica a 16 px da linha de baixo */
+.tabela tbody tr:has(+ tr.sub-desc), .tabela tbody tr:has(+ tr.sub-desc):hover, .tabela tbody tr.sub-desc, .tabela tbody tr.sub-desc:hover { background: #F3F5F8; }
+.tabela-bloco .tabela tbody tr.sub-desc > td { height: auto; padding-bottom: 16px; }
+/* subticket fechado: serviço, quantidade e metro só para leitura (parecem texto); o + abre para editar */
+.tabela tbody tr:not(.sub-aberto) :is(.sel-tab, .inp-qtd):disabled { background-color: transparent; background-image: none; border-color: transparent; color: var(--ink-2); opacity: 1; cursor: default; }
+.tabela tbody tr:not(.sub-aberto) .sel-tab.falta:disabled { color: var(--warn-ink); }
+/* número do subticket: editável com o + aberto; fechado, copia ao passar o cursor */
+.tabela .inp-tk-sub { width: 96px; height: 32px; padding: 0 8px; font-size: 13px; }
+/* a coluna do número tem largura fixa: abrir o + não mexe nas colunas */
+.tabela-bloco .tabela th:nth-child(3), .tabela-bloco .tabela tbody tr:not(.sub-desc) > td:nth-child(3) { width: 150px; }
+.tabela td.mono:has(.sub-num) { white-space: nowrap; }
+/* copiar do subticket sempre visível (como no cabeçalho do card e no Ticket Principal) */
+.tabela td.mono .mini-copia { margin-left: 4px; vertical-align: middle; }
+.tabela td.mono:has(.inp-tk-sub) { white-space: nowrap; }
+.tabela .inp-tk-sub { display: inline-block; vertical-align: middle; }
+/* Marcar como Acionada sem ticket principal: esmaecido e sem clique (a dica fica no contorno) */
+.st-bloq { display: inline-flex; cursor: not-allowed; }
+.st-acao:disabled { opacity: .45; pointer-events: none; }
+/* post-it: o copiar do SEI aparece ao passar o mouse, como na lista */
+/* copiar o SEI e o ticket principal: aparece ao passar o mouse no post-it */
+.postit :is(.pi-topo, .pi-tk) .mini-copia { width: 0; height: 22px; padding: 0; margin-left: -6px; overflow: hidden; transition: width .12s, opacity .12s; }
+.postit :is(.pi-sei, .pi-tk > span):hover + .mini-copia, .postit :is(.pi-topo, .pi-tk) .mini-copia:is(:hover, :focus-visible) { width: 22px; opacity: 1; }
+@media (hover: none) { .postit :is(.pi-topo, .pi-tk) .mini-copia { width: 22px; opacity: 1; } }
+.postit .pi-tk .mini-copia { margin-left: 0; height: 20px; }
+.aj-tab th:nth-child(2), .aj-tab td:nth-child(2) { min-width: 130px; }

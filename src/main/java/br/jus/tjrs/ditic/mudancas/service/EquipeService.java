@@ -30,7 +30,7 @@ public class EquipeService {
     private static final Logger LOG = LoggerFactory.getLogger(EquipeService.class);
     private static final Pattern LOGIN = Pattern.compile("^[a-z0-9][a-z0-9._-]{1,19}$");
     private static final Pattern COR = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-    private static final String COR_PADRAO = "#5A6370";
+    private static final String COR_PADRAO = "#4F5B69";
     private static final int HORAS_SENHA_TEMPORARIA = 24;
 
     private final PessoaRepository pessoas;

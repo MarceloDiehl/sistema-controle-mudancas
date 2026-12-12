@@ -67,7 +67,7 @@ aparece no console.
 1. **Banco:** rode `db/ditic_mudancas_db.sql` como root (passo 1 acima). O script cria o usuário `ditic_admin` só com
    leitura e gravação de dados. Para usar um usuário do MySQL que já existe, apague as linhas `CREATE USER` e `GRANT`
    antes de rodar e dê a ele `SELECT, INSERT, UPDATE, DELETE` no banco `ditic_mudancas_db`.
-2. **Pacote:** nesta máquina, `mvnw.cmd clean package -DskipTests` gera `target/controle-mudancas-1.0.0.jar`.
+2. **Pacote:** nesta máquina, `mvnw.cmd clean package -DskipTests` gera `target/controle-mudancas-<versão>.jar` (ex.: `controle-mudancas-1.8.0.jar`).
 3. **Pasta do sistema:** copie o `.jar` e o `iniciar.bat` para a mesma pasta. No `iniciar.bat` dessa cópia, preencha
    `SENHA_INICIAL_ADMIN` (nunca na cópia do Git). Sem `application-local.properties`, o sistema entra no MySQL local
    como `ditic_admin`, sem senha. Se o banco tiver senha, ou estiver em outra máquina, crie o

@@ -88,6 +88,7 @@ public class PrecoService {
         String regiao = d.getLocal() == null ? null : d.getLocal().getRegiao();
         long metro = centavos(parametro(PrecoParametro.WECOM_METRO_LINEAR));
         long total = 0;
+        long wecom = 0;
         long infra = 0;
         List<String> semPreco = new ArrayList<>();
         List<DemandaDtos.Verba> verbas = new ArrayList<>();
@@ -99,12 +100,13 @@ public class PrecoService {
                 continue;
             }
             total += c;
+            if (Empresa.WECOM.equals(s.getEmpresa().getNome())) wecom += c;
             if (s.usaMetro()) {
                 infra += c;
                 if (s.getMetroLinear() == null) verbas.add(new DemandaDtos.Verba(s.getNumero(), c));
             }
         }
-        return new DemandaDtos.Custo(total, infra, semPreco, verbas, metro, METROS_ESTIMADOS);
+        return new DemandaDtos.Custo(total, wecom, infra, semPreco, verbas, metro, METROS_ESTIMADOS);
     }
 
     private Long custo(Subticket s, String regiao, long metro) {
