@@ -1,7 +1,7 @@
 @echo off
 rem Inicia o Controle de Demandas de Mudancas. Enquanto esta janela estiver aberta, o sistema fica no ar.
 rem Para parar: feche a janela ou aperte Ctrl+C.
-rem Deixe este arquivo na mesma pasta do controle-mudancas-1.0.0.jar.
+rem Deixe este arquivo na mesma pasta do controle-mudancas-*.jar (so um por pasta).
 rem (Arquivo sem acentos de proposito: o cmd do Windows le errado um .bat acentuado depois do chcp 65001.)
 chcp 65001 >nul
 title Controle de Demandas de Mudancas

@@ -188,6 +188,7 @@ public class DemandaService {
         Situacao nova = Situacao.doId(req.situacao());
         if (nova == Situacao.ACIONADA) {
             exigirAberta(d);
+            if (d.getSituacao() == Situacao.NOVA && req.inicio() != null && !req.inicio().isBlank()) agendar(d, req, autor);
             acionar(d, autor);
         } else if (nova == Situacao.NOVA) {
             desfazerAcionamento(d, autor);
@@ -200,6 +201,20 @@ public class DemandaService {
             throw RegraException.invalido("Esta mudança de status não é permitida.");
         }
         return new DemandaDtos.Resposta(completo(d), null, null);
+    }
+
+    /** Agendamento informado na janela de acionamento (Pendente): grava as datas e o horário antes de acionar. */
+    private void agendar(Demanda d, DemandaDtos.MudancaSituacao req, Pessoa autor) {
+        LocalDate inicio = Formatos.data(req.inicio());
+        LocalDate fim = Formatos.data(req.fim());
+        conferirPeriodo(inicio, fim);
+        LocalTime hora = Formatos.hora(req.hora());
+        LocalDate fimGravado = Objects.equals(fim, inicio) ? null : fim;
+        if (Objects.equals(d.getDataInicio(), inicio) && Objects.equals(d.getDataFim(), fimGravado) && Objects.equals(d.getHorario(), hora)) return;
+        d.setDataInicio(inicio);
+        d.setDataFim(fimGravado);
+        d.setHorario(hora);
+        fluxo.registrar(d, TipoHistorico.AGENDAMENTO, "Agendamento alterado para " + agendaComHora(d) + ".", autor);
     }
 
     /** Acionada → Pendente (acionamento feito por engano): mantém ticket, subtickets e datas; apaga só a data do acionamento. */
@@ -265,6 +280,30 @@ public class DemandaService {
         return new DemandaDtos.Resposta(completo(d), repetidos(List.of(n), d.getId()), null);
     }
 
+    /** Remove o ticket principal, só em Pendente ou Acionada; sem ele não há acionamento, então a Acionada volta para
+     *  Pendente (subtickets e datas continuam). Em Atendimento e Para Validação o número só pode ser trocado. */
+    public DemandaDtos.Resposta removerTicket(Long id, UsuarioLogado u) {
+        Demanda d = carregar(id);
+        exigirAberta(d);
+        if (d.getTicketPrincipal() == null) return new DemandaDtos.Resposta(completo(d), null, null);
+        Situacao s = d.getSituacao();
+        if (s != Situacao.NOVA && s != Situacao.ACIONADA)
+            throw RegraException.conflito("Depois do início do atendimento, o ticket principal não pode ser removido; altere o número.");
+        Pessoa autor = autor(u);
+        String n = d.getTicketPrincipal();
+        d.setTicketPrincipal(null);
+        d.setTicketEm(null);
+        d.setTicketPor(null);
+        fluxo.registrar(d, TipoHistorico.TICKET, "Ticket principal " + n + " removido.", autor);
+        if (s == Situacao.ACIONADA) {
+            d.setSituacao(Situacao.NOVA);
+            d.setAcionadaEm(null);
+            fluxo.registrar(d, TipoHistorico.STATUS, "Sem o ticket principal, o acionamento foi desfeito. Status alterado: Acionada → Pendente.", autor);
+            fluxo.avisar(d, TipoAviso.STATUS);
+        }
+        return new DemandaDtos.Resposta(completo(d), null, null);
+    }
+
     public DemandaDtos.Resposta incluirSubtickets(Long id, DemandaDtos.NovosSubtickets req, UsuarioLogado u) {
         Demanda d = carregar(id);
         exigirAberta(d);
@@ -279,6 +318,7 @@ public class DemandaService {
         if (qtd == null || qtd < 1 || qtd > 999) throw RegraException.invalido("Informe a quantidade de serviços (1 a 999).");
         Integer metro = Servico.usaMetro(empresa.getNome(), servico.getNome()) ? req.metro() : null;
         if (metro != null && (metro < 1 || metro > 9999)) throw RegraException.invalido("Informe o metro linear em número inteiro (1 a 9999).");
+        String descricao = Formatos.texto(req.descricao(), 1000, "Descrição do subticket");
         List<String> novos = new LinkedHashSet<>(nums).stream()
                 .filter(n -> d.getSubtickets().stream().noneMatch(s -> s.getNumero().equals(n))).toList();
         // o subticket é único: se já está em outra demanda (até na lixeira), nada é incluído
@@ -295,13 +335,14 @@ public class DemandaService {
             s.setServico(servico);
             s.setQuantidade(qtd.shortValue());
             s.setMetroLinear(metro);
+            s.setDescricao(descricao);
             d.getSubtickets().add(s);
         }
         if (!novos.isEmpty()) {
             boolean varios = novos.size() > 1;
             fluxo.registrar(d, TipoHistorico.SUBTICKET, "Subticket" + (varios ? "s " : " ") + empresa.getNome() + " " + String.join(", ", novos)
                     + (varios ? " adicionados" : " adicionado") + " (" + servico.getNome() + ", " + qtd + (qtd == 1 ? " serviço" : " serviços")
-                    + (metro != null ? ", " + metro + " m" : "") + ").", autor);
+                    + (metro != null ? ", " + metro + " m" : "") + ")" + (descricao != null ? ", com descrição" : "") + ".", autor);
             fluxo.automatizar(d);
         }
         return new DemandaDtos.Resposta(completo(d), repetidos(novos, d.getId()), novos.size());
@@ -316,6 +357,18 @@ public class DemandaService {
         String valor = req.valor() == null ? "" : req.valor().trim();
         String rotulo = "Subticket " + s.getEmpresa().getNome() + " " + s.getNumero() + ": ";
         switch (req.campo() == null ? "" : req.campo()) {
+            case "numero" -> {
+                // número corrigido: 7 dígitos e único entre todas as demandas (até na lixeira), como na inclusão
+                String n = valor.replaceAll("\\D", "");
+                if (!Formatos.TICKET.matcher(n).matches()) throw RegraException.invalido("O número do subticket tem 7 dígitos.");
+                if (n.equals(s.getNumero())) break;
+                if (d.getSubtickets().stream().anyMatch(x -> x.getNumero().equals(n)))
+                    throw RegraException.conflito("O subticket " + n + " já está nesta demanda.");
+                String outra = demandas.comSubticket(n, d.getId()).stream().findFirst().map(DemandaService::nomeDemanda).orElse(null);
+                if (outra != null) throw RegraException.conflito("Subticket repetido: " + n + " já está na demanda " + outra + ".");
+                fluxo.registrar(d, TipoHistorico.SUBTICKET, rotulo + "número alterado para " + n + ".", autor);
+                s.setNumero(n);
+            }
             case "servico" -> {
                 Servico novo = valor.isEmpty() ? null : servicos.findByEmpresaIdAndNome(s.getEmpresa().getId(), valor)
                         .orElseThrow(() -> RegraException.invalido("Serviço não encontrado para " + s.getEmpresa().getNome() + "."));

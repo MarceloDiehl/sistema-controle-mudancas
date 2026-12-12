@@ -173,7 +173,11 @@
 
   // ------------------------------------------------------------------ constantes da tela
   // paleta das cores da Equipe (a cor escolhida fica no cadastro da pessoa)
-  const CORES_EQUIPE = ['#3E7C8A', '#8A6B3D', '#7B6397', '#5A6370', '#4F7A4A', '#A0573C', '#3D5F8F', '#8C4F72'];
+  // tons fechados das mesmas famílias das cores dos status (petróleo, âmbar, violeta, grafite, verde, laranja, azul e
+  // vinho), todos com contraste de pelo menos 5:1 com as iniciais brancas
+  const CORES_EQUIPE = ['#2E6F7A', '#86650F', '#6553A0', '#4F5B69', '#2B7A4B', '#A9561F', '#2D5C9C', '#9E3F3A'];
+  // cores da paleta antiga, que continuam gravadas no cadastro de quem já existia: aparecem como a equivalente nova
+  const COR_ANTIGA = { '#3E7C8A': '#2E6F7A', '#8A6B3D': '#86650F', '#7B6397': '#6553A0', '#5A6370': '#4F5B69', '#4F7A4A': '#2B7A4B', '#A0573C': '#A9561F', '#3D5F8F': '#2D5C9C', '#8C4F72': '#9E3F3A' };
   // a carga compartilhada do administrador aparece como uma pessoa só, "Administrador" (por dentro, 'coordenador')
   const COORD = 'coordenador';
   const COORD_USR = { id: COORD, nome: 'Administrador', curto: 'Administrador', ini: 'AD', cor: '#374151', ativo: true };
@@ -249,7 +253,6 @@
     modal: null, modalDados: null,
     menu: null, toast: null, destaque: null,
     periodo: null, // filtro de período do agendamento: { de, ate } (AAAA-MM-DD; um dos dois pode ficar vazio)
-    statusRascunho: null, // status escolhido no select e ainda não salvo
     subRasc: {}, // serviço, quantidade, metro e descrição de subtickets alterados e ainda não salvos
     subDesc: {}, // subtickets com o campo de descrição aberto pelo +
     erros: {}
@@ -336,7 +339,7 @@
     return o;
   }
   // cor só no formato #RRGGBB (vem do cadastro da equipe; nada de texto livre dentro do style)
-  const corOk = (c) => (/^#[0-9a-f]{6}$/i.test(String(c)) ? c : '#5A6370');
+  const corOk = (c) => { const h = /^#[0-9a-f]{6}$/i.test(String(c)) ? String(c).toUpperCase() : '#4F5B69'; return COR_ANTIGA[h] || h; };
   function avatar(id, cls) {
     const u = usr(id);
     return u ? `<span class="avatar ${cls || ''} ${u.ativo === false ? 'inativo' : ''}" style="background:${corOk(u.cor)}" title="${esc(u.nome)}${u.ativo === false ? ' (excluído)' : ''}">${esc(u.ini)}</span>` : `<span class="avatar vazio ${cls || ''}">?</span>`;
@@ -399,6 +402,7 @@
   // ------------------------------------------------------------------ ícones
   const svg = (w, body, extra) => `<svg width="${w}" height="${w}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${extra || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
   const I = {
+    ajuda: svg(16, '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.7"/><circle cx="12" cy="16.9" r=".4"/>', 1.9),
     menosP: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10"/></svg>',
     maisP: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
     mais: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z"/><path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4"/></svg>',
@@ -600,7 +604,8 @@
   }
 
   function telaConta() {
-    if (!E.usuario) return `<button type="button" class="btn btn-auth" data-acao="login">${I.usuario}Entrar</button>`;
+    // sem login, a Ajuda fica num botão redondo e discreto ao lado de Entrar (com login, no menu da conta)
+    if (!E.usuario) return `<button type="button" class="btn btn-icone btn-ajuda" data-acao="ajuda" aria-label="Ajuda" title="Ajuda">${I.ajuda}</button><button type="button" class="btn btn-auth" data-acao="login">${I.usuario}Entrar</button>`;
     const u = usr(E.usuario); if (!u) return '';
     return `<div class="menu-ancora">
       <button type="button" class="conta" data-acao="menu-conta" aria-haspopup="menu" aria-expanded="${E.menu === 'conta'}" aria-label="Conta de ${esc(u.nome)}">
@@ -611,6 +616,7 @@
         ${ehGestor() ? `        <button type="button" role="menuitem" class="dropdown-item" data-acao="equipe">${svg(16, '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.9-3 3.1-4.6 5.5-4.6s4.6 1.6 5.5 4.6"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M15.5 14.6c2.3-.2 4.2 1.2 5 4"/>', 1.8)}<span style="flex:1">Equipe</span><small class="menu-n">${E.solicitacoes.length ? E.solicitacoes.length + (E.solicitacoes.length === 1 ? ' pedido' : ' pedidos') : ativos().length + (ativos().length === 1 ? ' pessoa' : ' pessoas')}</small></button>
         <button type="button" role="menuitem" class="dropdown-item" data-acao="lixeira">${I.lixo}<span style="flex:1">Lixeira</span><small class="menu-n">${E.lixeira.length}</small></button>
         <button type="button" role="menuitem" class="dropdown-item" data-acao="config">${svg(16, '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 1.9)}<span style="flex:1">Configuração</span></button>` : ''}
+        <button type="button" role="menuitem" class="dropdown-item" data-acao="ajuda">${I.ajuda}<span style="flex:1">Ajuda</span></button>
         <hr class="dropdown-divider">
         <button type="button" role="menuitem" class="dropdown-item perigo" data-acao="sair">${I.sair}Sair da conta</button>
       </div>` : ''}
@@ -674,7 +680,7 @@
 
   <section class="lista vista-${E.vista}" aria-label="Demandas">
     <div class="l-cab ${E.vista === 'postits' ? 'l-ord' : 'l-grade'}" role="row">${E.vista === 'postits' ? '<span class="ord-rot">Ordenar por</span>' : ''}
-      ${[['sei', 'Expediente', ''], ['dem', 'Local', ''], ['ag', 'Data de Agendamento', ''], ['tk', 'Ticket', 'h-tk'], ['st', 'Status', ''], ['cx', 'Complexidade', 'h-cx'], ['resp', 'Responsável', 'h-resp']].map(([c, t, cls]) => {
+      ${[['sei', 'Expediente', ''], ['dem', 'Local', ''], ['ag', 'Data de Agendamento', ''], ['tk', 'Ticket Principal', 'h-tk'], ['st', 'Status', ''], ['cx', 'Complexidade', 'h-cx'], ['resp', 'Responsável', 'h-resp']].map(([c, t, cls]) => {
         const at = E.ordCol === c;
         const prox = at ? (E.ordDir === 'asc' ? 'decrescente' : 'crescente') : (c === 'ag' ? 'decrescente' : 'crescente');
         return `<span class="h-col ${cls} ${at ? 'ativa' : ''}" role="columnheader" aria-sort="${at ? (E.ordDir === 'asc' ? 'ascending' : 'descending') : 'none'}">
@@ -716,7 +722,7 @@
   ${pontoAviso(d)}
   <div class="cel c-dem"><span class="ico">${I.local}</span><span class="local">${esc(d.comarca || 'Local não informado')}</span></div>
   <div class="cel c-ag">${d.inicio ? `<span class="ico">${I.agenda}</span><span class="c-data ${vencida(d) ? 'vencida' : ''}">${esc(agendaTexto(d))}</span>` : '<span class="c-data vazia">Sem data</span>'}${prazo(d)}</div>
-  <div class="cel c-tk">${d.ticketPrincipal ? `<span class="ico">${I.ticket}</span><span class="tk-num">${esc(d.ticketPrincipal)}</span>` : '<span class="tk-vazio">Sem ticket</span>'}</div>
+  <div class="cel c-tk">${d.ticketPrincipal ? `<span class="ico">${I.ticket}</span><span class="tk-num">${esc(d.ticketPrincipal)}</span><button type="button" class="mini-copia" data-acao="copiar" data-v="${esc(d.ticketPrincipal)}" aria-label="Copiar o ticket principal ${esc(d.ticketPrincipal)}" title="Copiar número">${I.copiar}</button>` : '<span class="tk-vazio">Sem ticket</span>'}</div>
   <div class="cel c-st"><span class="badge selo">${s.um}</span></div>
   <div class="cel c-cx">${barrasCx(d, true)}</div>
   <div class="cel c-resp">${cargaHtml(d)}</div>
@@ -728,12 +734,12 @@
     const s = sit(d.situacao); const u = usr(d.responsavel);
     return `
 <article class="postit ${vencida(d) ? 'nv-venc' : ''} ${E.destaque === d.id ? 'destaque' + (E._anim.destaque ? ' pulsa' : '') : ''}" data-sit="${esc(d.situacao)}" data-acao="abrir" data-id="${d.id}" tabindex="0" role="button" aria-label="Demanda ${esc(d.sei || num4(d.id))}, ${esc(d.comarca)}, ${esc(s.um)}">
-  <div class="pi-topo">${pontoAviso(d)}<span class="pi-sei">${esc(d.sei || 'Fora do SEI')}</span>${barrasCx(d)}${avatarCarga(d)}</div>
+  <div class="pi-topo">${pontoAviso(d)}<span class="pi-sei">${esc(d.sei || 'Fora do SEI')}</span>${d.sei ? `<button type="button" class="mini-copia" data-acao="copiar" data-v="${esc(d.sei)}" aria-label="Copiar expediente ${esc(d.sei)}" title="Copiar número">${I.copiar}</button>` : ''}${barrasCx(d)}${avatarCarga(d)}</div>
   <h3 class="pi-local">${esc(d.comarca || 'Local não informado')}</h3>
   <p class="pi-desc">${esc(d.descricao || 'Sem descrição.')}</p>
   <div class="pi-pe">
     <div class="pi-linha"><span class="pi-data">${d.inicio ? `${I.agenda}<span class="${vencida(d) ? 'vencida' : ''}">${esc(agendaTexto(d))}</span>` : '<span class="vazia">Sem data</span>'}</span>${prazo(d)}</div>
-    <div class="pi-linha"><span class="pi-tk">${d.ticketPrincipal ? `${I.ticket}<span>${esc(d.ticketPrincipal)}</span>` : '<span class="vazia">Sem ticket</span>'}</span><span class="badge selo">${s.um}</span></div>
+    <div class="pi-linha"><span class="pi-tk">${d.ticketPrincipal ? `${I.ticket}<span>${esc(d.ticketPrincipal)}</span><button type="button" class="mini-copia" data-acao="copiar" data-v="${esc(d.ticketPrincipal)}" aria-label="Copiar o ticket principal ${esc(d.ticketPrincipal)}" title="Copiar número">${I.copiar}</button>` : '<span class="vazia">Sem ticket</span>'}</span><span class="badge selo">${s.um}</span></div>
   </div>
 </article>`;
   }
@@ -760,7 +766,7 @@
       <div class="det-l1"><h2 id="det-titulo">${esc(predio(d.comarca) || 'Local não informado')}</h2>${seloStatus(d)}</div>
       <div class="det-l2">
         ${d.sei ? `<span class="mono">${esc(d.sei)}</span><button type="button" class="mini-copia vis" data-acao="copiar" data-v="${esc(d.sei)}" aria-label="Copiar expediente" title="Copiar número">${I.copiar}</button>` : '<span>Fora do SEI</span>'}
-        <span class="sep" aria-hidden="true"></span><span class="l2-it ${d.ticketPrincipal ? 'l2-tk' : 'l2-sem'}">${I.ticket}${d.ticketPrincipal ? 'Ticket ' + esc(d.ticketPrincipal) : 'Sem ticket'}</span>${d.ticketPrincipal ? `<button type="button" class="mini-copia vis" data-acao="copiar" data-v="${esc(d.ticketPrincipal)}" aria-label="Copiar ticket ${esc(d.ticketPrincipal)}" title="Copiar ticket">${I.copiar}</button>` : ''}
+        <span class="sep" aria-hidden="true"></span><span class="l2-it ${d.ticketPrincipal ? 'l2-tk' : 'l2-sem'}">${I.ticket}${d.ticketPrincipal ? 'Ticket Principal: ' + esc(d.ticketPrincipal) : 'Sem ticket'}</span>${d.ticketPrincipal ? `<button type="button" class="mini-copia vis" data-acao="copiar" data-v="${esc(d.ticketPrincipal)}" aria-label="Copiar ticket ${esc(d.ticketPrincipal)}" title="Copiar ticket">${I.copiar}</button>` : ''}
         <span class="sep" aria-hidden="true"></span><span class="l2-it">${I.agenda}${d.inicio ? esc(agendaComHora(d)) : 'A agendar'}</span>
         <span class="sep" aria-hidden="true"></span><span class="l2-it" title="Região">${esc(d.regiao || 'Região não identificada')}</span>
         <span class="sep" aria-hidden="true"></span><span class="l2-it">${barrasCx(d, true)}</span>
@@ -794,11 +800,10 @@
     </div>
     ${flash('det')}
     <span class="esp"></span>
-    ${(E.aba === 'dados' && podeEditar(d)) || E.statusRascunho || temSubRasc() ? `<span class="sujo" id="sujo-txt" ${E.sujo || E.statusRascunho || temSubRasc() ? '' : 'hidden'}>Alterações não salvas</span>` : ''}
+    ${(E.aba === 'dados' && podeEditar(d)) || temSubRasc() ? `<span class="sujo" id="sujo-txt" ${E.sujo || temSubRasc() ? '' : 'hidden'}>Alterações não salvas</span>` : ''}
     <button type="button" class="btn btn-link btn-lg" data-acao="fechar-det">Fechar</button>
-    ${E.aba === 'dados' && podeEditar(d) ? `<button type="submit" form="form-dados" id="btn-salvar" class="btn btn-primary btn-lg" ${E.sujo || E.statusRascunho ? '' : 'disabled'}>Salvar alterações</button>`
-    : E.aba === 'tickets' && temSubRasc() ? `<button type="button" id="btn-salvar" class="btn btn-primary btn-lg" data-acao="salvar-subs">Salvar alterações</button>`
-    : E.statusRascunho ? `<button type="button" id="btn-salvar" class="btn btn-primary btn-lg" data-acao="salvar-status">Salvar alterações</button>` : ''}
+    ${E.aba === 'dados' && podeEditar(d) ? `<button type="submit" form="form-dados" id="btn-salvar" class="btn btn-primary btn-lg" ${E.sujo ? '' : 'disabled'}>Salvar alterações</button>`
+    : E.aba === 'tickets' && temSubRasc() ? `<button type="button" id="btn-salvar" class="btn btn-primary btn-lg" data-acao="salvar-subs">Salvar alterações</button>` : ''}
   </footer>
 </section>
 </div>
@@ -955,6 +960,7 @@
             <small>Ticket do 4Biz registrado em ${esc(br(inf.data))} por ${esc(nomeUsr(inf.usuario))}</small>
           </div>
           <button type="button" class="btn btn-icone" data-acao="copiar" data-v="${esc(d.ticketPrincipal)}" aria-label="Copiar número do ticket" title="Copiar">${I.copiar}</button>
+          ${semAlterar || !['nova', 'acionada'].includes(d.situacao) ? '' : `<button type="button" class="btn btn-icone perigo-h" data-acao="tk-del" aria-label="Remover o ticket principal ${esc(d.ticketPrincipal)}" title="Remover">${I.lixo}</button>`}
           ${semAlterar ? '' : '<button type="button" class="btn btn-outline-secondary" data-acao="tk-alterar">Alterar</button>'}
         </div>`);
     }
@@ -975,7 +981,8 @@
   function linhaDescSub(s, i, fixos, cols) {
     if (!E.subDesc[s.numero]) return '';
     const alt = E.subRasc[s.numero] && 'descricao' in E.subRasc[s.numero];
-    if (fixos) return `<tr class="sub-desc"><td class="td-exp"></td><td colspan="${cols}"><p class="sub-desc-txt">${esc(s.descricao)}</p></td></tr>`;
+    // encerrada (ou sem login): só leitura da descrição
+    if (fixos) return `<tr class="sub-desc"><td class="td-exp"></td><td colspan="${cols}"><span class="rotulo-l"><span class="form-label">Descrição do subticket ${esc(s.numero)}</span></span><p class="sub-desc-txt">${s.descricao ? esc(s.descricao) : '<span class="vazia">Sem descrição.</span>'}</p></td></tr>`;
     return `<tr class="sub-desc ${alt ? 'sub-alterado' : ''}"><td class="td-exp"></td><td colspan="${cols}">
       <span class="rotulo-l"><label class="form-label" for="sd-${i}">Descrição do subticket ${esc(s.numero)} <em>(opcional)</em></label><span class="cont" id="sd-${i}-cont">${(s.descricao || '').length}/1000</span></span>
       <textarea id="sd-${i}" class="form-control txt txt-sub" rows="2" maxlength="1000" data-cont="1000" data-campo-sub="descricao" data-i="${i}">${esc(s.descricao || '')}</textarea>
@@ -984,29 +991,36 @@
 
   function abaTickets(d) {
     // em qualquer etapa em aberto dá para incluir, alterar e remover tickets; encerrada fica só para consulta
-    const ro = !podeEditar(d); const fixos = ro; const trava = fixos ? 'disabled' : '';
+    const ro = !podeEditar(d); const fixos = ro;
+    // um cartão só: a lista sempre à vista; a inclusão abre pelo botão do cabeçalho (já aberta quando não há subticket)
+    const abreInc = !ro && (E.incSub ?? !d.subtickets.length);
     // serviço, quantidade e metro editados ficam em rascunho (E.subRasc) até Salvar alterações
     const subs = d.subtickets.map(comRascunho);
     const temMetro = subs.some((s) => usaMetro(s.empresa, s.finalidade));
     const tabela = d.subtickets.length ? `<table class="table tabela">
       <thead><tr><th class="th-exp"><span class="visually-hidden">Descrição</span></th><th>Empresa</th><th>Ticket</th><th>Serviço</th><th class="th-qtd">Qtd.</th>${temMetro ? '<th class="th-qtd">Metro</th>' : ''}<th><span class="visually-hidden">Ações</span></th></tr></thead>
-      <tbody>${subs.map((s, i) => `<tr class="${E.subRasc[s.numero] ? 'sub-alterado' : ''}">
-        <td class="td-exp">${fixos && !s.descricao ? '' : E.subDesc[s.numero]
-          ? `<button type="button" class="btn btn-icone" data-acao="sub-desc" data-i="${i}" aria-expanded="true" aria-label="Recolher a descrição do subticket ${esc(s.numero)}" title="Recolher descrição">${I.menosP}</button>`
-          : `<button type="button" class="btn btn-icone ${s.descricao ? 'tem-desc' : ''}" data-acao="sub-desc" data-i="${i}" aria-expanded="false" aria-label="${s.descricao ? 'Ver' : 'Incluir'} descrição do subticket ${esc(s.numero)}" title="${s.descricao ? 'Ver descrição' : 'Incluir descrição'}">${I.maisP}</button>`}</td>
+      <tbody>${subs.map((s, i) => {
+        // o + abre o subticket para editar (número, serviço, quantidade, metro, descrição) e mostra a lixeira; fechado, só consulta
+        const ab = !fixos && !!E.subDesc[s.numero]; const tv = ab ? '' : 'disabled';
+        const nr = (E.subRasc[s.numero] || {}).numero;
+        return `<tr class="${E.subRasc[s.numero] ? 'sub-alterado' : ''} ${ab ? 'sub-aberto' : ''}">
+        <td class="td-exp">${E.subDesc[s.numero]
+          ? `<button type="button" class="btn btn-icone" data-acao="sub-desc" data-i="${i}" aria-expanded="true" aria-label="Recolher o subticket ${esc(s.numero)}" title="Recolher">${I.menosP}</button>`
+          : `<button type="button" class="btn btn-icone ${s.descricao ? 'tem-desc' : ''}" data-acao="sub-desc" data-i="${i}" aria-expanded="false" aria-label="${fixos ? 'Ver a descrição do' : 'Abrir para editar o'} subticket ${esc(s.numero)}" title="${fixos ? 'Ver descrição' : s.descricao ? 'Editar subticket (tem descrição)' : 'Editar subticket'}">${I.maisP}</button>`}</td>
         <td><span class="badge emp-tag">${esc(s.empresa)}</span></td>
-        <td class="mono">${esc(s.numero)}</td>
-        <td><label class="visually-hidden" for="sf-${i}">Serviço</label><select id="sf-${i}" class="form-select sel-tab ${s.finalidade ? '' : 'falta'}" data-campo-sub="finalidade" data-i="${i}" ${trava}>${opcoesServ(s.empresa, s.finalidade)}${s.finalidade && !servicosDe(s.empresa).includes(s.finalidade) ? `<option selected>${esc(s.finalidade)}</option>` : ''}</select></td>
-        <td class="td-qtd"><label class="visually-hidden" for="sq-${i}">Quantidade</label><input id="sq-${i}" type="number" min="1" max="999" class="form-control inp-qtd ${s.quantidade ? '' : 'falta'}" value="${esc(s.quantidade || '')}" placeholder="—" data-campo-sub="quantidade" data-i="${i}" ${trava}></td>
-        ${temMetro ? `<td class="td-qtd">${usaMetro(s.empresa, s.finalidade) ? `<label class="visually-hidden" for="sm-${i}">Metro linear</label><input id="sm-${i}" type="number" min="1" max="9999" step="1" class="form-control inp-qtd" value="${esc(s.metro || '')}" placeholder="—" data-campo-sub="metro" data-i="${i}" ${trava}>` : ''}</td>` : ''}
+        <td class="mono">${ab ? `<label class="visually-hidden" for="sn-${i}">Número do subticket</label><input id="sn-${i}" class="form-control mono inp-tk-sub" inputmode="numeric" maxlength="7" data-mask="ticket" autocomplete="off" value="${esc(nr || s.numero)}" data-campo-sub="numero" data-i="${i}">` : `<span class="sub-num">${esc(nr || s.numero)}</span>`}<button type="button" class="mini-copia vis" data-acao="copiar" data-v="${esc(s.numero)}" aria-label="Copiar o subticket ${esc(s.numero)}" title="Copiar número">${I.copiar}</button></td>
+        <td><label class="visually-hidden" for="sf-${i}">Serviço</label><select id="sf-${i}" class="form-select sel-tab ${s.finalidade ? '' : 'falta'}" data-campo-sub="finalidade" data-i="${i}" ${tv}>${opcoesServ(s.empresa, s.finalidade)}${s.finalidade && !servicosDe(s.empresa).includes(s.finalidade) ? `<option selected>${esc(s.finalidade)}</option>` : ''}</select></td>
+        <td class="td-qtd"><label class="visually-hidden" for="sq-${i}">Quantidade</label><input id="sq-${i}" type="number" min="1" max="999" class="form-control inp-qtd ${s.quantidade ? '' : 'falta'}" value="${esc(s.quantidade || '')}" placeholder="—" data-campo-sub="quantidade" data-i="${i}" ${tv}></td>
+        ${temMetro ? `<td class="td-qtd">${usaMetro(s.empresa, s.finalidade) ? `<label class="visually-hidden" for="sm-${i}">Metro linear</label><input id="sm-${i}" type="number" min="1" max="9999" step="1" class="form-control inp-qtd" value="${esc(s.metro || '')}" placeholder="—" data-campo-sub="metro" data-i="${i}" ${tv}>` : ''}</td>` : ''}
         <td class="td-acao"><span class="acoes-sub">
-          ${fixos ? '' : `<button type="button" class="btn btn-icone perigo-h" data-acao="sub-del" data-i="${i}" aria-label="Remover subticket ${esc(s.numero)}" title="Remover">${I.lixo}</button>`}
+          ${!ab ? '' : `<button type="button" class="btn btn-icone perigo-h" data-acao="sub-del" data-i="${i}" aria-label="Remover subticket ${esc(s.numero)}" title="Remover">${I.lixo}</button>`}
         </span></td>
-      </tr>${linhaDescSub(s, i, fixos, temMetro ? 6 : 5)}`).join('')}</tbody></table>` : '<p class="vazio-bloco">Nenhum subticket incluído ainda.</p>';
+      </tr>${linhaDescSub(s, i, fixos, temMetro ? 6 : 5)}`;
+      }).join('')}</tbody></table>` : '<p class="vazio-bloco">Nenhum subticket incluído ainda.</p>';
     return `
 ${blocoTicket(d)}
-${bloco('Subtickets', d.subtickets.length ? d.subtickets.length + (d.subtickets.length > 1 ? ' subtickets' : ' subticket') : '', `
-  ${ro ? '' : `<div class="bloco-barra">
+${bloco('Subtickets', `${d.subtickets.length ? `<span>${d.subtickets.length + (d.subtickets.length > 1 ? ' subtickets' : ' subticket')}</span>` : ''}${ro ? '' : `<button type="button" class="btn btn-outline-secondary btn-sm btn-inc-sub" data-acao="inc-sub" aria-expanded="${abreInc}" aria-controls="inc-sub">${abreInc ? `${I.menosP}Fechar inclusão` : `${I.mais}Incluir subticket`}</button>`}`, `
+  ${ro || !abreInc ? '' : `<div class="bloco-barra" id="inc-sub">
     <form class="add-sub" data-form="sub" novalidate>
       <span class="campo"><label class="form-label" for="n-emp">Empresa</label>
       <select id="n-emp" data-rascunho class="form-select sel-g" ${E.erros.emp ? 'aria-invalid="true"' : ''}><option value="">Escolher empresa…</option>${nomesEmpresas().map((e) => `<option ${E.ultimaEmp === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></span>
@@ -1019,6 +1033,8 @@ ${bloco('Subtickets', d.subtickets.length ? d.subtickets.length + (d.subtickets.
       <span class="campo campo-qtd campo-metro"><label class="form-label" for="n-metro">Metro Linear</label>
       <input id="n-metro" data-rascunho type="number" min="1" max="9999" step="1" class="form-control" placeholder="Opc." title="Opcional" disabled ${E.erros.metro ? 'aria-invalid="true"' : ''}></span>
       <button type="submit" class="btn btn-primary btn-lg">${I.mais}Incluir</button>
+      <span class="campo campo-sdesc" ${E.ultimaEmp ? '' : 'hidden'}><span class="rotulo-l"><label class="form-label" for="n-sdesc">Descrição <em>(opcional)</em></label><span class="cont" id="n-sdesc-cont">0/1000</span></span>
+      <textarea id="n-sdesc" data-rascunho data-cont="1000" class="form-control txt txt-sub" rows="4" maxlength="1000"></textarea></span>
     </form>
     ${E.erros.sub ? `<span class="erro">${esc(E.erros.sub)}</span>` : ''}
   </div>`}
@@ -1042,7 +1058,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   // ------------------------------------------------------------------ outros modais
   function telaModal() {
     if (!E.modal) return '';
-    const m = { nova: modalNova, sobre: modalSobre, confirmar: modalConfirmar, login: modalLogin, equipe: modalEquipe, acionamento: modalAcionamento, lixeira: modalLixeira, senha: modalSenha, config: modalConfig }[E.modal];
+    const m = { nova: modalNova, sobre: modalSobre, ajuda: modalAjuda, confirmar: modalConfirmar, login: modalLogin, equipe: modalEquipe, acionamento: modalAcionamento, lixeira: modalLixeira, senha: modalSenha, config: modalConfig }[E.modal];
     // a confirmação da Configuração abre por cima dela; ao voltar, a Configuração não repete a animação
     const camada = (fn, cls, anim) => `<div class="modal d-block modal-camada ${cls} ${anim ? 'anim' : ''}" tabindex="-1" data-acao="fundo-modal"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">${fn ? fn() : ''}</div></div>`;
     const voltou = E.modal === 'config' && E._k && E._k.modal === 'confirmar';
@@ -1127,15 +1143,123 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
 </div>`;
   }
 
-  function modalSobre() {
+  // Ajuda: o que o sistema faz, as etapas (cores), o fluxo com fluxograma, os avisos e como proceder nos casos comuns
+  function fluxograma() {
+    // 5 etapas em linha (112 × 48, 48 de intervalo); setas numeradas 1–4 para a frente; 5 e 6 voltam por baixo; 7 cancela
+    const nos = [['nova', 'Pendente'], ['acionada', 'Acionada'], ['atendimento', 'Em Atendimento'], ['pendente', 'Para Validação'], ['concluida', 'Concluída']];
+    const cor = { nova: ['#FFFFFF', '#C9D0D8', 'var(--nova-ink)'], acionada: ['var(--acio-bg)', 'var(--acio-dot)', 'var(--acio-ink)'], atendimento: ['var(--aten-bg)', 'var(--aten-dot)', 'var(--aten-ink)'], pendente: ['var(--pend-bg)', 'var(--pend-dot)', 'var(--pend-ink)'], concluida: ['var(--conc-bg)', 'var(--conc-dot)', 'var(--conc-ink)'], cancelada: ['var(--canc-bg)', 'var(--canc-dot)', 'var(--canc-ink)'] };
+    const no = (x, y, id, rot) => `<rect x="${x}" y="${y}" width="112" height="48" rx="10" style="fill:${cor[id][0]};stroke:${cor[id][1]}" stroke-width="1.5"/><text x="${x + 56}" y="${y + 29}" text-anchor="middle" style="fill:${cor[id][2]}" class="fx-rot">${rot}</text>`;
+    const num = (x, y, n) => `<circle cx="${x}" cy="${y}" r="10" class="fx-num"/><text x="${x}" y="${y + 4}" text-anchor="middle" class="fx-num-t">${n}</text>`;
+    let s = nos.map(([id, rot], i) => no(i * 160, 20, id, rot)).join('');
+    for (let i = 0; i < 4; i++) s += `<path d="M${i * 160 + 114} 44 H${i * 160 + 156}" class="fx-seta" marker-end="url(#fx-ponta)"/>` + num(i * 160 + 136, 44, i + 1);
+    s += `<path d="M200 70 C200 116 72 116 72 74" class="fx-seta fx-volta" marker-end="url(#fx-ponta)"/>` + num(136, 104, 5);
+    s += `<path d="M536 70 C536 146 232 146 232 74" class="fx-seta fx-volta" marker-end="url(#fx-ponta)"/>` + num(384, 127, 6);
+    s += `<path d="M56 162 H536" class="fx-chave"/><path d="M56 156 V162 M216 156 V162 M376 156 V162 M536 156 V162" class="fx-chave"/><path d="M296 162 V188" class="fx-seta fx-canc" marker-end="url(#fx-ponta)"/>` + num(296, 176, 7) + no(240, 192, 'cancelada', 'Cancelada');
+    return `<svg class="aj-fx" viewBox="-2 0 756 244" role="img" aria-label="Fluxograma: Pendente, Acionada, Em Atendimento, Para Validação e Concluída; Acionada pode voltar para Pendente; com as datas remarcadas, Em Atendimento e Para Validação voltam para Acionada ou Em Atendimento; das etapas em aberto, o administrador pode cancelar">
+      <defs><marker id="fx-ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="fx-ponta"/></marker></defs>${s}</svg>`;
+  }
+  function modalAjuda() {
+    const selo = (id) => `<span class="aj-st" data-sit="${id}"><span class="badge selo">${id === 'cancelada' ? I.cadeadoP : ''}${esc(sit(id).um)}</span></span>`;
+    const etapas = [
+      ['nova', 'Branco, com a faixa cinza', 'Demanda apenas incluída no sistema, ainda sem registros de tickets. Fica com o técnico escolhido na inclusão. Se a Data de Início chegar com o ticket principal e os subtickets registrados, passa automaticamente para Em Atendimento. Se o prazo do agendamento chegar sem os tickets registrados, a demanda consta como vencida (bolinha vermelha e data em vermelho). Depois de incluir os tickets necessários para o acionamento das empresas, o usuário clica em Marcar como Acionada e o status muda de Pendente para Acionada.', 'Marcar como Acionada (amarelo)'],
+      ['acionada', 'Amarelo', 'As empresas já foram acionadas para o atendimento da demanda, conforme o agendamento. Exige o ticket principal e a Data de Início (agendamento) para constar neste status.', 'Voltar para Pendente (branco)'],
+      ['atendimento', 'Azul', 'Indica que a demanda chegou na Data de Início (agendamento) e que as empresas estão executando o serviço conforme as descrições nos tickets. Não é necessário mudar o status manualmente: a demanda passa de Acionada para Em Atendimento automaticamente quando chega a Data de Início.', 'Nenhum (a etapa muda automaticamente)'],
+      ['pendente', 'Laranja', 'O status muda automaticamente de Em Atendimento para Para Validação no dia seguinte ao fim da Data para Conclusão: falta conferir se ainda existem pendências a resolver ou se a demanda pode avançar para Concluída, após os relatórios e as validações. Depois da validação, o usuário muda o status para Concluída manualmente.', 'Concluir demanda (verde)'],
+      ['concluida', 'Verde', 'Demanda encerrada. Passa a ficar com o Setor. Somente leitura; o relatório continua disponível.', 'Nenhum'],
+      ['cancelada', 'Cinza, com o selo vermelho', 'Encerrada sem atendimento, pelo administrador. Somente leitura.', 'Nenhum']
+    ];
+    const passos = [
+      ['Marcar como Acionada', 'manualmente, por quem entrou, com o ticket principal registrado (sem ele o botão fica esmaecido); a janela de confirmação pede a Data de Início e, se houver, a Data para Conclusão e a hora.'],
+      ['Em Atendimento', 'automático, na Data de Início (também direto de Pendente, se o ticket principal e os subtickets já estiverem registrados).'],
+      ['Para Validação', 'automático, um dia depois da Data para Conclusão.'],
+      ['Concluir demanda', 'manualmente, com confirmação; a demanda passa para o Setor.'],
+      ['Voltar para Pendente', 'manualmente, só a partir de Acionada, com confirmação; tickets e datas continuam. Remover o ticket principal de uma Acionada também a leva de volta para Pendente.'],
+      ['Datas remarcadas', 'em Em Atendimento ou Para Validação: início no futuro volta para Acionada; período em curso vai para Em Atendimento.'],
+      ['Cancelar demanda', 'só o administrador, em Mais ações, de qualquer etapa em aberto.']
+    ];
+    const casos = [
+      ['Preciso mudar as datas', 'No card, aba Detalhes, bloco Atendimento: troque a Data de Início, a Data para Conclusão ou a hora e clique em Salvar alterações. Em Pendente e Acionada só as datas mudam (Acionada não aceita início no passado). Em Em Atendimento e Para Validação a etapa acompanha as datas novas: início no futuro volta para Acionada, período em curso fica em Em Atendimento e período ainda no passado continua em Para Validação. O responsável não muda e o histórico registra a remarcação.'],
+      ['A demanda está Para Validação, mas precisa de novo acionamento', 'Não conclua. Remarque o atendimento: em Detalhes, ponha a nova Data de Início (no futuro) e, se houver, a nova Data para Conclusão, e salve. A demanda volta para Acionada, com os mesmos tickets. Se a empresa abriu tickets novos, inclua-os na aba Tickets. Use Mais ações > Gerar informação de acionamento para avisar o novo agendamento.'],
+      ['Acionei por engano', 'Em Acionada, clique em Voltar para Pendente (à direita das abas) e confirme. Tickets e datas continuam.'],
+      ['Passar a demanda para outra pessoa', 'Em Detalhes, troque o Responsável e salve. A pessoa recebe a bolinha azul até abrir o card.'],
+      ['Incluir tickets', 'Na aba Tickets: o ticket principal (7 dígitos) e os subtickets por empresa, com o serviço e a quantidade. Vários números no mesmo campo, separados por /. Subticket repetido em outra demanda é recusado; ao escolher a empresa abre a descrição opcional. Para mudar um subticket (número, serviço, quantidade, descrição) ou removê-lo, clique no + à esquerda dele e depois em Salvar alterações. O ticket principal pode ser alterado ou, em Pendente e Acionada, removido pela lixeira.'],
+      ['Gerar o relatório ou a informação de acionamento', 'No card, Mais ações. O relatório aparece em Para Validação e em Concluída; confira os campos (inclusive os checks de custo da WECOM e da Infraestrutura) antes de baixar o PDF. Copiar tickets em texto leva só os tickets cadastrados.'],
+      ['Cancelar ou excluir', 'Só o administrador, em Mais ações. Cancelar encerra a demanda e a mantém na lista; excluir a leva para a Lixeira, de onde ela pode ser restaurada. Concluída não se cancela nem se exclui.']
+    ];
+    const indice = [['sistema', 'O sistema'], ['etapas', 'Etapas e cores'], ['fluxo', 'Fluxo'], ['avisos', 'Avisos'], ['casos', 'Como fazer'], ['perfis', 'Quem pode o quê']];
     return `
-<div class="modal-content modal-m sobre-sis" role="dialog" aria-modal="true" aria-labelledby="ms-tit">
+<div class="modal-content modal-m sobre-sis ajuda" role="dialog" aria-modal="true" aria-labelledby="aj-tit">
+  <header class="modal-header"><div><h2 class="modal-title" id="aj-tit">Ajuda</h2><p>Como funciona o Controle de Demandas de Mudanças.</p></div>
+    <button type="button" class="btn btn-icone" data-acao="fechar-modal" aria-label="Fechar">${I.fechar}</button></header>
+  <div class="modal-body">
+    <nav class="aj-indice" aria-label="Assuntos">${indice.map(([id, rot]) => `<button type="button" class="aj-chip" data-acao="aj-ir" data-v="${id}">${rot}</button>`).join('')}</nav>
+    <section class="aj-sec" id="aj-sistema"><h3>O sistema</h3>
+      <p>Registra e acompanha as demandas de mudança de equipamentos de informática do DITIC-DSUP. As demandas recebidas pelo departamento via expediente SEI, com as informações de local, data e horário do atendimento solicitado, são inseridas no sistema; assim, o responsável pelo atendimento pode incluir nos cards das demandas os tickets criados para que as empresas (CDS, WECOM, Selbetti, CADI) atendam o serviço. O sistema também organiza o ciclo de vida da demanda, da criação até a conclusão, e tudo fica registrado no histórico. Com ele também saem a informação de acionamento e o Relatório de Execução de Mudança em PDF, com o custo calculado, facilitando o dia a dia da equipe, que ganha uma ferramenta robusta de trabalho, potencializando os resultados e mitigando erros.</p>
+      <p>Além disso, é possível visualizar o quadro completo: as novas demandas, as acionadas aguardando o início do atendimento por parte das empresas, as que estão em atendimento no dia da consulta e as que aguardam a validação da equipe técnica (que verifica se o serviço foi plenamente executado pelas empresas contratadas e se ainda cabem novos acionamentos pontuais; se tudo foi executado conforme o solicitado, o técnico pode concluir a demanda).</p>
+      <p>A lista mostra as demandas em linhas ou em post-its; as abas no alto separam as etapas e os filtros buscam por SEI, ticket, local, responsável e período. Clique em uma demanda para abrir o card.</p></section>
+    <section class="aj-sec" id="aj-etapas"><h3>Etapas e cores</h3>
+      <p>A cor é a mesma em todo o sistema: na faixa da linha, no post-it, no cabeçalho do card e no selo ao lado do nome do foro.</p>
+      <div class="aj-tab-wrap"><table class="aj-tab"><thead><tr><th>Etapa</th><th>Cor</th><th>O que significa</th><th>Botão no card</th></tr></thead><tbody>
+        ${etapas.map(([id, c, o, b]) => `<tr><td>${selo(id)}</td><td>${c}</td><td>${o}</td><td>${b}</td></tr>`).join('')}
+      </tbody></table></div></section>
+    <section class="aj-sec" id="aj-fluxo"><h3>Fluxo de uma demanda</h3>
+      <p>Do registro à conclusão: duas etapas mudam manualmente e duas automaticamente, pelas datas. A mudança automática não troca o responsável.</p>
+      ${fluxograma()}
+      <ol class="aj-passos">${passos.map(([t, x], i) => `<li><span class="aj-n">${i + 1}</span><span><b>${t}</b>: ${x}</span></li>`).join('')}</ol></section>
+    <section class="aj-sec" id="aj-avisos"><h3>Avisos</h3>
+      <ul class="aj-lista">
+        <li><span class="aj-bola azul"></span><span><b>Bolinha azul</b>: há novidade em uma demanda sua (chegou, retornou ou mudou de etapa). Some quando você abre o card.</span></li>
+        <li><span class="aj-bola verm"></span><span><b>Bolinha vermelha e data em vermelho</b>: a Data de Início chegou e a demanda ainda está Pendente. Acione ou remarque.</span></li>
+        <li><span class="aj-bola cinza"></span><span>As bolinhas só aparecem com login e só nas demandas de quem entrou; a data em vermelho aparece para todos.</span></li>
+      </ul></section>
+    <section class="aj-sec" id="aj-casos"><h3>Como fazer</h3>
+      ${casos.map(([t, x]) => `<div class="aj-caso"><h4>${t}</h4><p>${x}</p></div>`).join('')}</section>
+    <section class="aj-sec" id="aj-perfis"><h3>Quem pode o quê</h3>
+      <ul class="aj-lista simples">
+        <li><b>Sem login</b>: consulta a lista, os cards e o histórico (sem custos nem dados das contas).</li>
+        <li><b>Técnico</b>: inclui demandas e faz tudo nelas (datas, tickets, acionamento, conclusão, relatórios).</li>
+        <li><b>Administrador</b>: tudo o que o técnico faz, e também cancela, exclui, restaura da Lixeira, aprova pedidos de acesso e mantém a Equipe e a Configuração de valores.</li>
+      </ul></section>
+  </div>
+  <footer class="modal-footer"><span class="esp"></span><button type="button" class="btn btn-primary btn-lg" data-acao="fechar-modal">Fechar</button></footer>
+</div>`;
+  }
+
+  // revisões do sistema, da mais nova (a vigente) para a mais antiga; a vigente é a do pom.xml
+  const REVISOES = [
+    ['1.8.0', '11/12/2026', ['Marcar como Acionada e Voltar para Pendente com janela de confirmação; ao acionar, a janela pede a Data de Início, a Data para Conclusão e a hora.', 'Ticket principal pode ser removido pela lixeira (em Pendente e Acionada; a Acionada volta para Pendente).', 'Ajuda também sem login, no botão ao lado de Entrar.', 'Número do ticket na fonte do texto; Cancelada em branco na lista e nos post-its.', 'Ajuda no menu da conta: o sistema, as etapas, o fluxograma e como proceder nos casos comuns.', 'Bolinhas das pessoas com as iniciais centralizadas e cores da mesma família das etapas; número do SEI na fonte do texto.', 'Copiar tickets em texto só com os tickets cadastrados.', 'Post-it: copiar o número do SEI ao passar o mouse, como na lista.', 'Marcar como Acionada esmaecido enquanto não houver ticket principal; botão da etapa centrado na barra das abas do card.', 'Alturas numa escala só: 36 px (controles e cabeçalhos de tabela), 48 px (faixas e linhas), 64 px (topo) e 96 px (cabeçalho dos modais); Configuração com a medida do card.', 'Descrição do subticket já na inclusão, aberta ao escolher a empresa.', 'Sessão encerrada só depois de 8 horas sem uso (antes, 1 hora).', 'Cabeçalho do card com o fundo suave (45%) e a linha na cor do status.', 'Lista com fundo quase branco e SEI das linhas sem moldura; textos das confirmações em menos linhas.', 'Coluna Ticket Principal na lista; copiar o SEI e o ticket principal com o cursor sobre o número (linhas e post-its).', 'Subticket: o + abre para editar o número, o serviço, a quantidade e a descrição, e mostra a lixeira; fechado, só consulta, com o copiar do número.', 'Cabeçalho do card: Ticket Principal: número.', 'Relatório: check para somar os custos dos serviços da WECOM (desmarcado, com a frase de que não estão no valor global) e serviços realizados distribuídos na largura.', 'Modais com as mesmas medidas: cabeçalho de 96 px, faixas de 48 px e 24 px de margem e entre as caixas.', 'Lista de revisões nas Informações do Sistema.']],
+    ['1.7.0', '27/11/2026', ['Bolinhas de aviso só nas demandas de quem entrou; o aviso some quando o próprio responsável abre o card.', 'Selo do status ao lado do nome do foro e botão da etapa à direita das abas.', 'Sessão encerrada depois de 1 hora sem uso.']],
+    ['1.6.0', '26/11/2026', ['Complexidade da demanda (Baixa, Normal ou Alta).', 'Datas remarcáveis em Em Atendimento e Para Validação, com o status acompanhando.', 'Card, Nova Demanda e Equipe com a mesma medida; descrição do subticket com até 1000 caracteres.', 'Topo de 64 px, rodapé dos modais de 56 px e bolinhas de aviso dentro do post-it.']],
+    ['1.5.0', '23/11/2026', ['"Nova" passa a se chamar "Pendente"; Acionada pode voltar para Pendente.', 'Descrição opcional nos subtickets; Informações adicionais com 250 caracteres.', 'Relatório e card arrastáveis pelo cabeçalho.']],
+    ['1.4.0', '17/11/2026', ['Administrador único; contas novas sempre de técnico.', 'Exclusão de técnicos com transferência das demandas em aberto.', 'Copiar funcionando pelo endereço da rede.']],
+    ['1.3.0', '16/11/2026', ['Filtros estáveis: pesquisa, Local, Responsável, Período e Minhas Demandas.', 'Tickets e subtickets com 7 dígitos.', 'Instalação no servidor: iniciar.bat, backup.bat e configuração fora do .jar.']],
+    ['1.2.0', '12/11/2026', ['Telas ligadas ao servidor e ao banco de dados MySQL.', 'Login com senha pessoal, consulta sem login, Equipe, pedidos de acesso e lixeira.', 'Status automáticos rodando no servidor.']],
+    ['1.1.0', '11/11/2026', ['Custo do relatório e Configuração de Valores.', 'Revisão das regras de negócio e do texto do relatório.', 'Filtros, abas e barra do topo reorganizados.']],
+    ['1.0.0', '09/11/2026', ['Primeira versão: lista e post-its das demandas, card com tickets e histórico, Relatório de Execução de Mudança em PDF e informação de acionamento.']]
+  ];
+  const mesAno = (dt) => MESES[Number(dt.slice(3, 5)) - 1] + '/' + dt.slice(6);
+  function modalSobre() {
+    const [ver, dt] = REVISOES[0];
+    if (E.sobreRev) return `
+<div class="modal-content modal-m sobre-sis" role="dialog" aria-modal="true" aria-labelledby="ms-tit" ${E.sobreAlt ? `style="height: min(${E.sobreAlt}px, 100%)"` : ''}>
+  <header class="modal-header"><div><h2 class="modal-title" id="ms-tit">Revisões do Sistema</h2><p>Da vigente para a primeira versão.</p></div>
+    <button type="button" class="btn btn-icone" data-acao="fechar-modal" aria-label="Fechar">${I.fechar}</button></header>
+  <div class="modal-body">
+    <ol class="revisoes">${REVISOES.map(([v, d, itens], i) => `
+      <li class="rev ${i ? '' : 'vigente'}"><div class="rev-cab"><span class="rev-num">${esc(v)}</span><span class="rev-data">${esc(d)}</span>${i ? '' : '<span class="rev-selo">Vigente</span>'}</div>
+        <ul>${itens.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></li>`).join('')}
+    </ol>
+  </div>
+  <footer class="modal-footer"><button type="button" class="btn btn-link btn-lg" data-acao="sobre-rev">Voltar</button><span class="esp"></span><button type="button" class="btn btn-primary btn-lg" data-acao="fechar-modal">Fechar</button></footer>
+</div>`;
+    return `
+<div class="modal-content modal-m sobre-sis" role="dialog" aria-modal="true" aria-labelledby="ms-tit" ${E.sobreAlt ? `style="height: min(${E.sobreAlt}px, 100%)"` : ''}>
   <header class="modal-header"><h2 class="modal-title" id="ms-tit">Informações do Sistema</h2>
     <button type="button" class="btn btn-icone" data-acao="fechar-modal" aria-label="Fechar">${I.fechar}</button></header>
   <div class="modal-body">
     <div class="sobre-id">
       <p class="sobre-nome">Controle de Demandas de Mudanças · DITIC-DSUP</p>
-      <p class="sobre-ver">Versão do Sistema: 1.0.0 · Novembro/2026</p>
+      <p class="sobre-ver">Versão do Sistema: <button type="button" class="link-rev" data-acao="sobre-rev" title="Ver todas as revisões">${esc(ver)} · ${esc(mesAno(dt))}</button></p>
     </div>
     <div class="termos">
       <h3>Termos de Uso e Propriedade Técnica</h3>
@@ -1250,7 +1374,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   async function sairDaSessao() {
     fecharJanela();
     Object.assign(E, { usuario: null, perfil: null, lixeira: [], solicitacoes: [], precos: null,
-      aberta: null, statusRascunho: null, subRasc: {}, subDesc: {}, sujo: false, cfg: null, modal: null, modalDados: null, menu: null, filtroResp: '' });
+      aberta: null, subRasc: {}, subDesc: {}, sujo: false, cfg: null, modal: null, modalDados: null, menu: null, filtroResp: '' });
     try { await carregarTudo(); } catch (e) { E.carregado = false; }
   }
   function sessaoEncerrada(msg) { sairDaSessao().then(() => abrirLogin(msg)); }
@@ -1292,7 +1416,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   }
   // abre o card na hora e completa com o histórico, que não vem na lista
   async function abrirCard(id) {
-    E.detDesl = null; E.editTk = false; E.aberta = id; E.aba = 'dados'; E.erros = {}; E.sujo = false; E.statusRascunho = null; E.subRasc = {}; E.subDesc = {};
+    E.detDesl = null; E.editTk = false; E.aberta = id; E.aba = 'dados'; E.erros = {}; E.sujo = false; E.subRasc = {}; E.subDesc = {}; E.incSub = null;
     desenhar();
     try { const d = trocarDemanda(await api('GET', 'mudancas/' + id)); if (E.aberta === d.id) desenhar(); } catch (e) { if (e.status !== 401) { aviso(e.message, true); desenhar(); } }
   }
@@ -1327,8 +1451,8 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   }
 
   // ------------------------------------------------------------------ equipe
-  const cores = (nome, sel) => `<span class="cores" role="radiogroup" aria-label="Cor">${CORES_EQUIPE.map((c) => `<label class="cor-op" style="--c:${corOk(c)}" title="${c}"><input type="radio" name="${nome}" value="${c}" ${sel === c ? 'checked' : ''}><span></span></label>`).join('')}</span>`;
-  function proximaCor() { const usadas = E.pessoas.filter((u) => u.ativo).map((u) => u.cor); return CORES_EQUIPE.find((c) => !usadas.includes(c)) || CORES_EQUIPE[E.pessoas.length % CORES_EQUIPE.length]; }
+  const cores = (nome, sel) => `<span class="cores" role="radiogroup" aria-label="Cor">${CORES_EQUIPE.map((c) => `<label class="cor-op" style="--c:${corOk(c)}" title="${c}"><input type="radio" name="${nome}" value="${c}" ${sel && corOk(sel) === c ? 'checked' : ''}><span></span></label>`).join('')}</span>`;
+  function proximaCor() { const usadas = E.pessoas.filter((u) => u.ativo).map((u) => corOk(u.cor)); return CORES_EQUIPE.find((c) => !usadas.includes(c)) || CORES_EQUIPE[E.pessoas.length % CORES_EQUIPE.length]; }
   const textoAcesso = (u) => (u.acesso === 'aguardando' ? 'aguardando o primeiro acesso' : u.acesso === 'desativado' ? 'excluído (o nome fica no histórico)' : 'último acesso em ' + brHora(u.ultimoAcesso));
 
   function modalEquipe() {
@@ -1510,7 +1634,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     // empresas pagas por serviço (CDS e WECOM): há valor a pagar e não entra a frase do valor global do contrato
     const pago = d.subtickets.some((x) => pagaPorServico(x.empresa));
     const notas = c.verbas.map((v) => notaVerba(v, c));
-    return { lugar, acionamento: dataAcionamento(d), execucao: d.inicio ? agendaTexto(d) : '', servicos: sv, origem: [...new Set(origem)], destino: [...new Set(destino)], custo: !pago ? '-' : (c.total ? moeda(c.total) : ''), total: c.total, infra: c.infra, itens, global: !pago, notas, notasSemInfra: c.infra ? [OBS_SEM_INFRA] : [], semPreco: c.semPreco };
+    return { lugar, acionamento: dataAcionamento(d), execucao: d.inicio ? agendaTexto(d) : '', servicos: sv, origem: [...new Set(origem)], destino: [...new Set(destino)], custo: !pago ? '-' : (c.total ? moeda(c.total) : ''), total: c.total, wecom: c.wecom || 0, infra: c.infra, itens, global: !pago, notas, notasSemInfra: c.infra ? [OBS_SEM_INFRA] : [], semPreco: c.semPreco };
   }
   // Relatório: janela solta (sem esmaecer o fundo), arrastável pelo cabeçalho. Fica fora do #app, então o card de baixo
   // continua em uso e o redesenho da tela não apaga o que foi editado no relatório
@@ -1543,7 +1667,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   function modalRelatorio() {
     const m = E.janela || {}; const d = demanda(m.id); if (!d || !m.custo) return '';
     const r = montarRelatorio(d, m.custo); const sv = r.servicos;
-    const ck = (id, rot, on) => `<label class="check rl-ck"><input type="checkbox" id="${id}" data-rascunho ${on ? 'checked' : ''}><span>${rot}</span></label>`;
+    const ck = (id, rot, on, cls = '') => `<label class="check rl-ck ${cls}"><input type="checkbox" id="${id}" data-rascunho ${on ? 'checked' : ''}><span>${rot}</span></label>`;
     return `
 <div class="modal-content modal-m relat janela" role="dialog" aria-modal="false" aria-labelledby="rl-tit">
   <header class="modal-header" title="Arraste para mover a janela"><div><h2 class="modal-title" id="rl-tit">Relatório de Execução de Mudança</h2><p>Preenchido automaticamente com os dados da demanda, conferir os dados antes de gerar o relatório.</p></div>
@@ -1563,11 +1687,11 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
         <div class="col-md-6 campo"><label class="form-label" for="rl-destino">Local de destino <em>(um por linha)</em></label><textarea id="rl-destino" data-rascunho class="form-control txt" rows="3">${esc(r.destino.join('\n'))}</textarea></div>
       </div>
       <div class="campo rl-custo"><label class="form-label" for="rl-custo">Custo (aproximado)</label><input id="rl-custo" data-rascunho class="form-control" value="${esc(r.custo)}" placeholder="R$ 0,00"></div>
-      ${r.infra ? ck('rl-infra', 'Somar a Infraestrutura (WECOM) no custo', true) : ''}`)}
+      ${r.wecom || r.infra ? `<div class="rl-somas">${r.wecom ? ck('rl-wecom', 'Somar custos referente aos serviços da Wecom no Relatório', true) : ''}${r.infra ? ck('rl-infra', 'Somar a Infraestrutura (WECOM) no custo', true, r.wecom ? 'rl-dep' : '') : ''}</div>` : ''}`)}
     ${bloco('Descrição', r.itens.length + (r.itens.length === 1 ? ' item' : ' itens'), `
       <div class="campo"><label for="rl-itens" class="visually-hidden">Descrição</label><textarea id="rl-itens" data-rascunho class="form-control txt" rows="8">${esc(r.itens.concat(r.notas).join('\n\n'))}</textarea></div>`)}
   </div>
-  <footer class="modal-footer"><span class="esp">Arraste pelo título para ver o card ao lado.</span>
+  <footer class="modal-footer"><span class="esp"></span>
     <button type="button" class="btn btn-link btn-lg" data-acao="fechar-janela">Fechar</button>
     <button type="button" class="btn btn-primary btn-lg" data-acao="baixar-relatorio">${I.baixar}Baixar PDF</button>
   </footer>
@@ -1647,17 +1771,25 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
   // observações de custo da Infraestrutura (WECOM): entram no PDF sem número, antes de "Era o que cabia informar."
-  const RE_OBS = /^(A demanda referente a Instalação de Infraestrutura|O valor d[ae] Instalação de Infraestrutura)/;
+  const RE_OBS = /^(A demanda referente a Instalação de Infraestrutura|O valor d[ae] Instalação de Infraestrutura|Os valores referentes aos serviços realizados pela contratada WECOM)/;
   // Infraestrutura fora da soma: uma frase só, qualquer que seja o número de tickets
   const OBS_SEM_INFRA = 'O valor de Instalação de Infraestrutura (WECOM) referente ao Contrato de Salas de Audiências Digitais, não consta na soma do valor total de custo discriminado neste relatório.';
+  // WECOM fora da soma: esta frase só (já cobre a Infraestrutura, que também é da WECOM)
+  const OBS_SEM_WECOM = 'Os valores referentes aos serviços realizados pela contratada WECOM não estão incluídos no valor global deste relatório.';
   const paragrafos = (t) => String(t).split(/\n\s*\n/).map((x) => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
-  // o check tira (ou devolve) a Infraestrutura da soma e troca a observação dela na Descrição, sem perder o resto do que foi editado
-  function atualizaInfra(somar) {
+  // os checks tiram (ou devolvem) da soma os serviços da WECOM ou só a Infraestrutura, e trocam a observação da
+  // Infraestrutura na Descrição, sem perder o resto do que foi editado. Sem a WECOM, o check da Infraestrutura fica
+  // esmaecido (e guarda a marcação para quando a WECOM voltar)
+  function atualizaSomas() {
     const m = E.janela || {}; const d = demanda(m.id); if (!d || !m.custo) return;
     const r = montarRelatorio(d, m.custo);
-    const custo = document.getElementById('rl-custo'); if (custo) custo.value = moeda(r.total - (somar ? 0 : r.infra));
+    const cw = document.getElementById('rl-wecom'); const ci = document.getElementById('rl-infra');
+    const comWecom = !cw || cw.checked;
+    if (ci) { ci.disabled = !comWecom; ci.closest('.rl-ck').classList.toggle('esmaecido', !comWecom); }
+    const somar = comWecom && (!ci || ci.checked);
+    const custo = document.getElementById('rl-custo'); if (custo) custo.value = moeda(r.total - (!comWecom ? r.wecom : somar ? 0 : r.infra));
     const desc = document.getElementById('rl-itens');
-    if (desc) desc.value = paragrafos(desc.value).filter((x) => !RE_OBS.test(x)).concat(somar ? r.notas : r.notasSemInfra).join('\n\n');
+    if (desc) desc.value = paragrafos(desc.value).filter((x) => !RE_OBS.test(x)).concat(!comWecom ? [OBS_SEM_WECOM] : somar ? r.notas : r.notasSemInfra).join('\n\n');
   }
   async function baixarRelatorio() {
     const m = E.janela || {}; const d = demanda(m.id); if (!d || !m.custo) return;
@@ -1707,11 +1839,17 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   function modalConfirmar() {
     const c = E.modalDados; const erM = E.erros.motivo;
     return `
-<div class="modal-content modal-p confirma ${c.perigo ? 'perigo' : c.ok ? 'ok' : ''} ${E.cfg ? 'cfg-conf' : ''}" role="alertdialog" aria-modal="true" aria-labelledby="mc-tit" aria-describedby="mc-txt">
+<div class="modal-content modal-p confirma ${c.perigo ? 'perigo' : c.ok ? 'ok' : ''} ${E.cfg ? 'cfg-conf' : ''} ${c.agenda ? 'conf-larga' : ''}" role="alertdialog" aria-modal="true" aria-labelledby="mc-tit" aria-describedby="mc-txt">
   <span class="conf-ico">${c.perigo ? I.triangulo : c.ok ? svg(22, '<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4) : I.alerta}</span>
   <h2 id="mc-tit">${esc(c.titulo)}</h2>
   <p id="mc-txt">${esc(c.texto)}</p>
   ${c.senha ? `<p class="senha-tmp"><span class="mono" aria-label="Senha temporária">${esc(c.senha)}</span><button type="button" class="btn btn-icone senha-copia" data-acao="copiar-senha" data-v="${esc(c.senha)}" aria-label="Copiar a senha" title="Copiar a senha">${I.copiar}</button></p>` : ''}
+  ${c.agenda ? `<div class="conf-agenda">
+    <div class="campo"><label class="form-label" for="mc-ini">Data de Início</label>${campoData('mc-ini', c.agenda.ini, E.erros.agenda && !c.agenda.ini)}</div>
+    <div class="campo"><label class="form-label" for="mc-fim">Data para Conclusão</label>${campoData('mc-fim', c.agenda.fim)}</div>
+    <div class="campo"><label class="form-label" for="mc-hora">Hora</label>${campoHora('mc-hora', c.agenda.hora, E.erros.agendaHora)}</div>
+    ${E.erros.agenda || E.erros.agendaHora ? `<span class="erro">${esc(E.erros.agenda || E.erros.agendaHora)}</span>` : ''}
+  </div>` : ''}
   ${c.motivo ? `<div class="campo conf-motivo">
     <span class="rotulo-l"><label class="form-label" for="mc-motivo">Motivo</label><span class="cont" id="mc-motivo-cont">0/100</span></span>
     <textarea id="mc-motivo" data-rascunho data-cont="100" class="form-control txt" rows="2" maxlength="100" ${erM ? 'aria-invalid="true"' : ''}></textarea>
@@ -1758,7 +1896,10 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     app.innerHTML = `<div class="moldura">${telaTopo()}${telaPainel()}<footer class="rodape"><button type="button" class="credito" data-acao="sobre">© 2026 DITIC-DSUP | Tribunal de Justiça - RS</button></footer></div>${telaDetalhe()}${telaModal()}`;
     Object.keys(rasc).forEach((k) => {
       if (k.startsWith('radio:')) { const r = app.querySelector(`input[name="${k.slice(6)}"][value="${rasc[k]}"]`); if (r) r.checked = true; return; }
-      const el = document.getElementById(k); if (el) { if (el.type === 'checkbox') el.checked = rasc[k]; else el.value = rasc[k]; }
+      const el = document.getElementById(k); if (el) {
+        if (el.type === 'checkbox') el.checked = rasc[k]; else el.value = rasc[k];
+        if (el.dataset.cont) { const c = document.getElementById(k + '-cont'); if (c) c.textContent = el.value.length + '/' + el.dataset.cont; }
+      }
     });
     moverDetalhe();
     trocarFinalidade(); ajustarMetro(); atualizaConfig(); atualizaTransf(); filtrarLocais(); ajustaMenus(); ajustaPostits(); ajustaTextos(); if (CAL) desenharCal(); alturaDetalhe(); mostrarAbaAtiva();
@@ -1785,13 +1926,12 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     const b = document.getElementById('btn-salvar'); if (b) b.disabled = false;
     const t = document.getElementById('sujo-txt'); if (t) t.hidden = false;
   }
-  // pergunta antes de perder alterações não salvas nos detalhes; o status escolhido continua valendo ao trocar de aba,
-  // porque o select fica no cabeçalho (ex.: escolher Acionada e ir registrar o ticket)
-  function guardar(fn, trocaAba) {
-    if ((E.sujo && E.aberta && E.aba === 'dados') || (E.statusRascunho && !trocaAba) || temSubRasc()) {
+  // pergunta antes de perder alterações não salvas nos detalhes ou nos subtickets
+  function guardar(fn) {
+    if ((E.sujo && E.aberta && E.aba === 'dados') || temSubRasc()) {
       E.modal = 'confirmar';
       E.modalDados = { titulo: 'Descartar Alterações?', texto: temSubRasc() ? 'Você mudou subtickets desta demanda e ainda não salvou.' : 'Você mudou os detalhes desta demanda e ainda não salvou.', botao: 'Descartar', perigo: true,
-        acao: () => { E.sujo = false; E.subRasc = {}; E.subDesc = {}; if (!trocaAba) E.statusRascunho = null; E.limparRascunho = true; fn(); } };
+        acao: () => { E.sujo = false; E.subRasc = {}; E.subDesc = {}; E.limparRascunho = true; fn(); } };
       desenhar(); return;
     }
     E.sujo = false; fn();
@@ -1812,7 +1952,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   async function salvarSubtickets(d) {
     for (const [numero, r] of Object.entries(E.subRasc)) {
       if (!d.subtickets.some((x) => x.numero === numero)) continue;
-      for (const campo of ['servico', 'quantidade', 'metro', 'descricao']) {
+      for (const campo of ['servico', 'quantidade', 'metro', 'descricao', 'numero']) {
         if (!(campo in r)) continue;
         if (campo === 'metro' && 'servico' in r && !usaMetro(d.subtickets.find((x) => x.numero === numero).empresa, r.servico)) continue;
         trocarDemanda((await api('PATCH', 'mudancas/' + d.id + '/subtickets/' + numero, { campo, valor: String(r[campo] || '') })).demanda);
@@ -1837,43 +1977,49 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   // Em atendimento e Para validação nunca são escolhidos à mão, mudam sozinhos pela data; a Acionada pode voltar para
   // Pendente (acionamento por engano); cancelar fica só em Mais ações (administrador); Concluída e Cancelada são finais
   const FINAIS = ['concluida', 'cancelada'];
-  const destinosStatus = (d) => (d.situacao === 'nova' ? ['acionada'] : d.situacao === 'acionada' ? ['nova'] : []);
-  // o select só guarda a escolha; a mudança acontece em Salvar alterações
-  function escolherStatus(d, novo) { E.statusRascunho = novo === d.situacao ? null : novo; desenhar(); }
-  async function salvarStatus(d) {
-    const novo = E.statusRascunho;
-    if (!destinosStatus(d).includes(novo)) { E.statusRascunho = null; aviso('Esta mudança de status não é mais permitida.', true); desenhar(); return; }
-    if (novo === 'nova') {
-      trocarDemanda((await api('PATCH', 'mudancas/' + d.id + '/situacao', { situacao: novo })).demanda);
-      E.statusRascunho = null; aviso('Acionamento desfeito: a demanda voltou para Pendente.'); destacar(d.id); desenhar(); return;
-    }
-    if (!d.ticketPrincipal) { irAba(d.id, 'tickets', 't-principal', 'Para marcar como Acionada, registre antes o ticket principal e salve.'); return; }
-    // sem data, a automação nunca levaria a demanda adiante
-    if (!d.inicio) { irAba(d.id, 'dados', 'f-ini', 'Para marcar como Acionada, informe a Data de Início e salve.'); return; }
-    const x = trocarDemanda((await api('PATCH', 'mudancas/' + d.id + '/situacao', { situacao: novo })).demanda);
-    E.statusRascunho = null;
+  // Marcar como Acionada: a janela de confirmação traz o agendamento (Data de Início obrigatória; conclusão e hora
+  // opcionais), já preenchido com o que está gravado; datas e status gravam juntos no servidor
+  function pedirAcionamento(d) {
+    if (d.situacao !== 'nova' || !d.ticketPrincipal) return;
+    guardar(() => {
+      E.modal = 'confirmar'; E.erros = {};
+      E.modalDados = { titulo: 'Marcar Como Acionada?', texto: 'Confirme o Agendamento. A demanda passa para Acionada e a mudança fica registrada no histórico.', botao: 'Marcar como Acionada',
+        agenda: { ini: d.inicio || '', fim: d.fim && d.fim !== d.inicio ? d.fim : '', hora: d.hora || '' },
+        acao: (a) => acao(() => acionarDemanda(d, a)) };
+      desenhar();
+    });
+  }
+  async function acionarDemanda(d, a) {
+    const x = trocarDemanda((await api('PATCH', 'mudancas/' + d.id + '/situacao', { situacao: 'acionada', inicio: a.inicio, fim: a.fim || '', hora: a.hora || '' })).demanda);
+    E.sujo = false; E.limparRascunho = true;
     // agendada para hoje ou período já encerrado (demanda antiga): o servidor já levou adiante, com o mesmo responsável
     aviso(x.situacao === 'pendente' ? 'Demanda acionada; como o período já terminou, foi para Para Validação.'
       : x.situacao === 'atendimento' ? 'Demanda acionada e já Em Atendimento.' : 'Status alterado para Acionada.');
     destacar(d.id); desenhar();
   }
+  // Voltar para Pendente (acionamento por engano), com confirmação: tickets e datas continuam
+  function pedirVoltaPendente(d) {
+    if (d.situacao !== 'acionada') return;
+    guardar(() => {
+      E.modal = 'confirmar'; E.erros = {};
+      E.modalDados = { titulo: 'Voltar Para Pendente?', texto: 'O acionamento é desfeito e a demanda volta para Pendente. Tickets, subtickets e datas continuam. A mudança fica registrada no histórico.', botao: 'Voltar para Pendente',
+        acao: () => acao(() => mudarSituacao(d, { situacao: 'nova' }, 'Acionamento desfeito: a demanda voltou para Pendente.')) };
+      desenhar();
+    });
+  }
   function somarDias(iso, n) { const x = new Date(iso + 'T12:00'); x.setDate(x.getDate() + n); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); }
-  // à direita das abas, o próximo passo manual da etapa: Pendente → "Marcar como Acionada" (amarelo) e Acionada →
-  // "Voltar para Pendente" (branco), que valem em Salvar alterações; Para Validação → "Concluir demanda" (verde, com
-  // confirmação). Em Atendimento, Concluída e Cancelada não têm botão. O status fica no selo ao lado do título.
+  // à direita das abas, o próximo passo manual da etapa, sempre com janela de confirmação: Pendente → "Marcar como
+  // Acionada" (amarelo; esmaecido sem o ticket principal), Acionada → "Voltar para Pendente" (branco) e Para Validação →
+  // "Concluir demanda" (verde). Em Atendimento, Concluída e Cancelada não têm botão. O status fica no selo ao lado do título.
   function statusBarra(d) {
-    const alvo = E.statusRascunho;
     let acao = '';
     if (!E.usuario) { /* consulta sem login: nada à direita das abas */ }
     else if (d.situacao === 'pendente') acao = `<button type="button" class="btn st-acao st-concluir" data-acao="concluir-dem" data-id="${d.id}">${I.check}Concluir demanda</button>`;
-    else {
-      const destino = !FINAIS.includes(d.situacao) ? destinosStatus(d)[0] : null;
-      if (destino && alvo) {
-        acao = `<span class="st-alvo">→ ${esc(sit(alvo).um)} ao salvar</span><button type="button" class="btn btn-icone btn-mini" data-acao="status-desfazer" aria-label="Desfazer a mudança de status" title="Desfazer">${I.xP}</button>`;
-      } else if (destino) {
-        acao = `<button type="button" class="btn st-acao ${destino === 'acionada' ? 'st-acionar' : ''}" data-acao="status-escolher" data-v="${destino}" title="Vale ao clicar em Salvar alterações">${destino === 'acionada' ? 'Marcar como Acionada' : 'Voltar para Pendente'}</button>`;
-      }
-    }
+    else if (d.situacao === 'nova' && !d.ticketPrincipal) {
+      // sem ticket principal não há acionamento: o botão fica esmaecido (a dica explica o que falta)
+      acao = `<span class="st-bloq" title="Registre o ticket principal na aba Tickets para marcar como Acionada"><button type="button" class="btn st-acao st-acionar" disabled aria-describedby="st-bloq-dica">Marcar como Acionada</button><span id="st-bloq-dica" class="visually-hidden">Registre o ticket principal na aba Tickets para marcar como Acionada.</span></span>`;
+    } else if (d.situacao === 'nova') acao = `<button type="button" class="btn st-acao st-acionar" data-acao="acionar-dem" data-id="${d.id}">Marcar como Acionada</button>`;
+    else if (d.situacao === 'acionada') acao = `<button type="button" class="btn st-acao" data-acao="pendente-dem" data-id="${d.id}">Voltar para Pendente</button>`;
     return `<div class="st-trilha" data-sit="${esc(d.situacao)}">${acao}</div>`;
   }
   // selo do status ao lado do nome do foro, o mesmo do post-it
@@ -1890,13 +2036,14 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   // concluir (técnico ou administrador) ou cancelar com motivo (administrador): a demanda fica somente leitura
   async function mudarSituacao(d, corpo, msg) {
     trocarDemanda((await api('PATCH', 'mudancas/' + d.id + '/situacao', corpo)).demanda);
-    E.statusRascunho = null; E.sujo = false; E.editTk = false; E.limparRascunho = true;
+    E.sujo = false; E.editTk = false; E.limparRascunho = true;
     destacar(d.id); aviso(msg); desenhar();
   }
 
+  // só o que está cadastrado: o ticket principal (se houver) e as empresas que têm subtickets, na ordem das empresas
   function textoTickets(d) {
-    const p = ['Ticket: ' + (d.ticketPrincipal || '-')];
-    nomesEmpresas().forEach((e) => { const ls = d.subtickets.filter((s) => s.empresa === e); p.push(e + ': ' + (ls.length ? ls.map((s) => s.numero).join(' / ') : '-')); });
+    const p = d.ticketPrincipal ? ['Ticket: ' + d.ticketPrincipal] : [];
+    nomesEmpresas().forEach((e) => { const ls = d.subtickets.filter((s) => s.empresa === e); if (ls.length) p.push(e + ': ' + ls.map((s) => s.numero).join(' / ')); });
     return p.join('\t');
   }
   // a área de transferência moderna só existe em https ou localhost; pelo endereço da rede (http://IP:8088) usa o
@@ -1943,7 +2090,6 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       const antes = d.situacao;
       const x = trocarDemanda(r.demanda);
       E.limparRascunho = true; E.sujo = false;
-      if (E.statusRascunho) { await salvarStatus(x); return; }
       const remarcada = x.situacao !== antes && ['acionada', 'atendimento'].includes(x.situacao)
         ? ' Agendamento remarcado: a demanda voltou para ' + sit(x.situacao).nome + '.' : '';
       aviso('Alterações salvas.' + remarcada + (r.atencao ? ' ' + r.atencao : ''), !!r.atencao); desenhar(); return;
@@ -1973,12 +2119,13 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       const metroTxt = usaMetro(emp, fin) ? val('n-metro') : ''; const metro = metroTxt ? Number(metroTxt) : null;
       if (metroTxt && !(Number.isInteger(metro) && metro >= 1 && metro <= 9999)) { erro('Informe o metro linear em número inteiro (1 a 9999).', 'metro', 'n-metro'); return; }
       let r;
-      try { r = await api('POST', 'mudancas/' + d.id + '/subtickets', { empresa: emp, numeros: nums.join(' '), servico: fin, quantidade: qtd, metro }); } catch (e) {
+      try { r = await api('POST', 'mudancas/' + d.id + '/subtickets', { empresa: emp, numeros: nums.join(' '), servico: fin, quantidade: qtd, metro, descricao: val('n-sdesc') }); } catch (e) {
         if (e instanceof ErroApi && e.status === 409) { erro(e.message, '', 'n-num'); aviso(e.message, true); desenhar(); return; }
         throw e;
       }
       trocarDemanda(r.demanda);
-      E.ultimaEmp = ''; E.manterRolagem = true; E.limparRascunho = true;
+      // a faixa de inclusão continua aberta para incluir outros em seguida
+      E.ultimaEmp = ''; E.manterRolagem = true; E.limparRascunho = true; E.incSub = true;
       const n = r.incluidos;
       aviso((n ? (n > 1 ? n + ' subtickets incluídos.' : 'Subticket incluído.') : 'Esses tickets já estavam na lista.') + (r.atencao ? ' ' + r.atencao : ''), !n || !!r.atencao);
       desenhar(); const el = document.getElementById('n-num'); if (el) el.focus(); return;
@@ -2180,7 +2327,14 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       case 'vista': if (E.vista !== v) { const prim = (E.folha - 1) * porFolha(); E.vista = v; E.folha = Math.floor(prim / porFolha()) + 1; E.zerarLista = true; guardarPreferencias(); desenhar(); } break;
       case 'resp-escolher': E.filtroResp = v || ''; E.menu = null; E.folha = 1; desenhar(); break;
       case 'menu-mais': E.menu = E.menu === 'mais' ? null : 'mais'; desenhar(); break;
-      case 'sobre': E.modal = 'sobre'; E.modalDados = null; desenhar(); break;
+      case 'ajuda': E.menu = null; E.modal = 'ajuda'; E.modalDados = null; desenhar(); break;
+      case 'aj-ir': { const s = document.getElementById('aj-' + v); const c = document.querySelector('.ajuda .modal-body'); if (s && c) c.scrollTo({ top: s.offsetTop - c.offsetTop - 24, behavior: 'smooth' }); } break;
+      case 'sobre': E.modal = 'sobre'; E.modalDados = null; E.sobreRev = false; E.sobreAlt = 0; desenhar(); break;
+      case 'sobre-rev': {
+        // as revisões abrem na mesma altura das informações (a lista rola por dentro); o modal não cresce
+        const m = document.querySelector('.sobre-sis'); if (m && !E.sobreAlt) E.sobreAlt = m.offsetHeight;
+        E.sobreRev = !E.sobreRev; desenhar();
+      } { const c = document.querySelector('.sobre-sis .modal-body'); if (c) c.scrollTop = 0; } break;
       // abas: Todas, Em aberto ou uma situação por vez
       case 'sit-aba': E.folha = 1;
         E.sitAtivas = new Set(v === 'todas' ? SITUACOES.map((x) => x.id) : v === 'abertas' ? ABERTAS : [v]);
@@ -2200,17 +2354,22 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       case 'tk-alterar': E.editTk = true; E.erros = {}; desenhar(); { const el = document.getElementById('t-principal'); if (el) { el.focus(); el.select(); } } break;
       case 'tk-cancelar': E.editTk = false; E.erros = {}; E.limparRascunho = true; desenhar(); break;
       case 'abrir': abrirCard(id); break;
-      case 'status-escolher': if (!d) break; if (!podeEditar(d)) { precisaEditar(d); break; } escolherStatus(d, v); break;
-      case 'status-desfazer': if (d) escolherStatus(d, d.situacao); break;
-      case 'salvar-status': if (d && E.statusRascunho) acao(() => salvarStatus(d)); break;
+      case 'acionar-dem': if (!d) break; if (!podeEditar(d)) { precisaEditar(d); break; } pedirAcionamento(d); break;
+      case 'pendente-dem': if (!d) break; if (!podeEditar(d)) { precisaEditar(d); break; } pedirVoltaPendente(d); break;
+      case 'tk-del': if (!d || !d.ticketPrincipal) break; {
+        const n = d.ticketPrincipal; const acionada = d.situacao === 'acionada';
+        E.modal = 'confirmar'; E.erros = {};
+        E.modalDados = { titulo: 'Remover Ticket Principal?', texto: 'O ticket principal ' + n + ' será removido desta demanda.' + (acionada ? ' Sem ele não há acionamento: a demanda volta para Pendente (subtickets e datas continuam).' : '') + ' A remoção fica registrada no histórico.', botao: 'Remover', perigo: true,
+          acao: () => acao(async () => { trocarDemanda((await api('DELETE', 'mudancas/' + d.id + '/ticket')).demanda); E.editTk = false; E.manterRolagem = true; aviso(acionada ? 'Ticket principal removido; a demanda voltou para Pendente.' : 'Ticket principal removido.'); destacar(d.id); desenhar(); }) };
+        desenhar(); } break;
       case 'fechar-det': guardar(() => { E.aberta = null; E.erros = {}; desenhar(); }); break;
-      case 'aba': if (v === E.aba) break; guardar(() => { E.aba = v; E.erros = {}; E.editTk = false; desenhar(); }, true); break;
+      case 'aba': if (v === E.aba) break; guardar(() => { E.aba = v; E.erros = {}; E.editTk = false; desenhar(); }); break;
       case 'excluir': { const x = demanda(id) || d; if (!x || x.situacao === 'concluida') break; E.menu = null; // Concluída não vai para a lixeira
         E.modal = 'confirmar'; E.erros = {};
         E.modalDados = { titulo: 'Excluir a Demanda ' + (x.sei || num4(x.id)) + '?', texto: 'Ela vai para a Lixeira e pode ser restaurada em até ' + DIAS_LIXEIRA + ' dias. Depois disso, é removida sem retorno.', motivo: true, botao: 'Excluir demanda', perigo: true,
           acao: (motivo) => acao(async () => {
             await api('DELETE', 'mudancas/' + x.id, { motivo });
-            E.demandas = E.demandas.filter((y) => y.id !== x.id); E.aberta = null; E.statusRascunho = null; E.sujo = false;
+            E.demandas = E.demandas.filter((y) => y.id !== x.id); E.aberta = null; E.sujo = false;
             await carregarCoordenador(); aviso('Demanda enviada para a Lixeira.'); desenhar();
           }) };
         desenhar(); document.getElementById('mc-motivo').focus(); break; }
@@ -2232,6 +2391,16 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       case 'confirmar': {
         const c = E.modalDados || {}; const motivo = c.motivo ? val('mc-motivo') : '';
         if (c.motivo && !motivo) { E.erros.motivo = 'Informe o motivo.'; desenhar(); document.getElementById('mc-motivo').focus(); break; }
+        if (c.agenda) {
+          // o acionamento leva o agendamento confirmado aqui: Data de Início obrigatória, conclusão e hora opcionais
+          const ini = dataISO('mc-ini'); const fim = dataISO('mc-fim'); const hora = horaVal('mc-hora');
+          E.erros = {};
+          E.erros.agenda = !ini && ini !== null ? 'Informe a Data de Início.' : erroDatas(ini, fim);
+          if (hora === null) E.erros.agendaHora = 'Hora inválida. Use hh:mm, de 00:00 a 23:59.';
+          if (!E.erros.agenda) delete E.erros.agenda;
+          if (Object.keys(E.erros).length) { c.agenda = { ini: ini || '', fim: fim || '', hora: hora === null ? val('mc-hora') : hora }; desenhar(); break; }
+          const fn = c.acao; E.modal = null; E.modalDados = null; fn({ inicio: ini, fim, hora }); break;
+        }
         const fn = c.acao; E.modal = c.voltarPara || null; E.modalDados = c.voltarPara ? {} : null; E.erros = {}; if (fn) fn(motivo); else desenhar(); break;
       }
       case 'fechar-modal': {
@@ -2253,8 +2422,9 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       case 'acionamento': if (!d) break; E.menu = null; E.modal = 'acionamento'; E.modalDados = { id: d.id }; E.limparRascunho = true; desenhar(); break;
       case 'copiar-acionamento': { const t = document.getElementById('ac-texto'); const x = demanda(E.modalDados && E.modalDados.id); if (!t) break; copiar(t.value, 'Texto copiado. É só colar no SEI.');
         if (x) acao(async () => { trocarDemanda((await api('POST', 'mudancas/' + x.id + '/documento', { tipo: 'acionamento' })).demanda); }); break; }
-      case 'copiar-tickets': if (d) copiar(textoTickets(d), 'Tickets copiados em texto.'); break;
+      case 'copiar-tickets': if (d) { const t = textoTickets(d); if (t) copiar(t, 'Tickets copiados em texto.'); else { aviso('Esta demanda ainda não tem tickets.', true); desenhar(); } } break;
       case 'salvar-subs': if (d && temSubRasc()) acao(() => salvarSubtickets(d)); break;
+      case 'inc-sub': { const x = demanda(E.aberta); if (!x) break; E.incSub = !(E.incSub ?? !x.subtickets.length); E.erros = {}; E.manterRolagem = true; desenhar(); if (E.incSub) focar('n-emp'); break; }
       case 'sub-desc': { if (!d) break; const s = d.subtickets[Number(alvo.dataset.i)]; if (!s) break;
         // recolher só esconde: o que foi digitado e não salvo continua no rascunho (E.subRasc)
         if (E.subDesc[s.numero]) {
@@ -2353,11 +2523,15 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     if (t.dataset.campo && t.dataset.campo !== 'busca') { E[t.dataset.campo] = t.value; E.folha = 1; desenhar(); return; }
     if (t.id === 'tr-dest' && E.erros.transf) { E.erros.transf = ''; const er = document.querySelector('.equipe .erro'); if (er) er.remove(); t.removeAttribute('aria-invalid'); }
     if (t.name === 'tr-d') { const all = [...document.querySelectorAll('input[name="tr-d"]')]; const l = document.querySelector('[data-acao=tr-todas]'); if (l) l.textContent = all.every((c) => c.checked) ? 'Desmarcar todas' : 'Marcar todas'; atualizaTransf(); return; }
-    if (t.id === 'rl-infra') { atualizaInfra(t.checked); return; }
-    if (t.id === 'n-emp') { E.ultimaEmp = t.value; trocarFinalidade(); ajustarMetro(); return; }
+    if (t.id === 'rl-infra' || t.id === 'rl-wecom') { atualizaSomas(); return; }
+    if (t.id === 'n-emp') {
+      E.ultimaEmp = t.value; trocarFinalidade(); ajustarMetro();
+      // escolhida a empresa, abre a descrição opcional para já preencher na inclusão
+      const cd = document.querySelector('.campo-sdesc'); if (cd) cd.hidden = !t.value;
+      return;
+    }
     if (t.id === 'n-fin') { ajustarMetro(); return; }
-    if ((t.dataset.status || t.dataset.campoSub) && !podeEditar(demanda(E.aberta))) { const d = demanda(E.aberta); if (t.dataset.status && d) t.value = d.situacao; precisaEditar(d); return; }
-    if (t.dataset.status) { const d = demanda(Number(t.dataset.status)); if (d) escolherStatus(d, t.value); return; }
+    if (t.dataset.campoSub && !podeEditar(demanda(E.aberta))) { precisaEditar(demanda(E.aberta)); return; }
     if (t.closest && t.closest('#form-dados')) marcarSujo();
     if (t.dataset.campoSub) {
       const d = demanda(E.aberta); if (!d) return; const sub = d.subtickets[Number(t.dataset.i)]; if (!sub) return;
@@ -2365,7 +2539,8 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       const campo = t.dataset.campoSub === 'finalidade' ? 'servico' : t.dataset.campoSub; const valor = t.value.trim();
       if (campo === 'metro' && valor && !(Number.isInteger(Number(valor)) && Number(valor) >= 1 && Number(valor) <= 9999)) { t.value = sub.metro || ''; aviso('Informe o metro linear em número inteiro (1 a 9999).', true); desenhar(); return; }
       if (campo === 'quantidade' && !(parseInt(valor, 10) >= 1 && parseInt(valor, 10) <= 999)) { t.value = sub.quantidade || ''; return; }
-      const salvo = { servico: sub.finalidade || '', quantidade: String(sub.quantidade), metro: sub.metro ? String(sub.metro) : '', descricao: sub.descricao || '' }[campo];
+      if (campo === 'numero' && !/^\d{7}$/.test(valor)) { t.value = (E.subRasc[sub.numero] || {}).numero || sub.numero; aviso('O número do subticket tem 7 dígitos.', true); desenhar(); return; }
+      const salvo = { numero: sub.numero, servico: sub.finalidade || '', quantidade: String(sub.quantidade), metro: sub.metro ? String(sub.metro) : '', descricao: sub.descricao || '' }[campo];
       const r = Object.assign({}, E.subRasc[sub.numero]);
       if (valor === salvo) delete r[campo]; else r[campo] = valor;
       // voltar ao serviço salvo devolve também o metro salvo
@@ -2475,20 +2650,12 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   }, true);
 
 
-  // a cada minuto: encerra a sessão depois de 1 hora sem uso (a releitura automática mantém a sessão viva no
-  // servidor, então quem conta a inatividade é a tela); a cada 5 minutos, com a tela parada (sem card nem janela
-  // aberta), relê a lista, porque a data muda e outras pessoas alteram demandas
-  const INATIVIDADE = 60 * 60000;
-  let ultimoUso = Date.now(); let minutos = 0;
-  ['pointerdown', 'keydown'].forEach((t) => document.addEventListener(t, () => { ultimoUso = Date.now(); }, { capture: true, passive: true }));
+  // a cada 5 minutos, com a tela parada (sem card nem janela aberta), relê a lista, porque a data muda e outras
+  // pessoas alteram demandas. A tela não tem contador: a sessão acaba em Sair, ao fechar o navegador ou depois de 8 horas sem uso (servidor)
   setInterval(() => {
-    if (E.usuario && !E.ocupado && Date.now() - ultimoUso > INATIVIDADE) {
-      api('POST', 'logout').catch(() => null).then(sairDaSessao).then(() => { aviso('Sessão encerrada depois de 1 hora sem uso.', true); desenhar(); });
-      return;
-    }
-    if (++minutos % 5 || !E.carregado || E.aberta || E.modal || E.ocupado || document.hidden) return;
+    if (!E.carregado || E.aberta || E.modal || E.ocupado || document.hidden) return;
     recarregar().then(desenhar, () => { /* sem conexão: tenta de novo na próxima vez */ });
-  }, 60000);
+  }, 5 * 60000);
 
   // caixas de texto crescem até mostrar todo o conteúdo (descrição até 250 caracteres sem rolagem)
   // card arrastável pelo cabeçalho: guarda o deslocamento (E.detDesl) e o reaplica a cada redesenho

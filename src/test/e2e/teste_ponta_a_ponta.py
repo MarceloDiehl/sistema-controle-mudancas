@@ -61,12 +61,12 @@ def ticket(pg, n):
     clk(pg, '[data-acao=aba][data-v=tickets]'); pg.fill('#t-principal', n); enviar(pg, 'form[data-form=principal]')
 def sub(pg, emp, nums, serv, qtd=1, metro=None):
     clk(pg, '[data-acao=aba][data-v=tickets]')
+    if pg.query_selector('#n-emp') is None: clk(pg, '[data-acao=inc-sub]')
     pg.select_option('#n-emp', emp); pg.fill('#n-num', nums); pg.select_option('#n-fin', serv); pg.fill('#n-qtd', str(qtd))
     if metro: pg.fill('#n-metro', str(metro))
     enviar(pg, 'form[data-form=sub]')
 def aciona(pg):
-    clk(pg, '[data-acao=aba][data-v=dados]'); clk(pg, '[data-acao=status-escolher][data-v=acionada]')
-    clk(pg, '#btn-salvar')
+    clk(pg, '[data-acao=aba][data-v=dados]'); clk(pg, '[data-acao=acionar-dem]'); clk(pg, '.confirma [data-acao=confirmar]')
 def pessoa(pg, login): return next(p for p in api(pg, 'pessoas') if p['login'] == login)
 def inclui_pessoa(pg, nome, login):
     pg.fill('#eq-nome', nome); pg.fill('#eq-login', login); enviar(pg, 'form[data-form=equipe-add]')
@@ -83,6 +83,8 @@ with sync_playwright() as p:
     chk(pg.query_selector('form[data-form=login]') is None and pg.query_selector('.sit-abas') is not None, 'sem login, a tela abre na consulta, sem pedir para entrar')
     chk(pg.evaluate("fetch(document.querySelector('link[rel=icon]').href).then(r => r.ok && r.headers.get('content-type').includes('svg'))"), 'favicon carregado')
     chk(pg.query_selector('[data-acao=login]') is not None and pg.query_selector('[data-acao=nova]') is None, 'sem login: botão Entrar no topo e nenhuma Nova demanda')
+    chk(pg.query_selector('.btn-ajuda + [data-acao=login]') is not None, 'sem login: botão de Ajuda discreto ao lado de Entrar')
+    clk(pg, '.btn-ajuda'); chk(pg.query_selector('.ajuda') is not None, 'sem login, a Ajuda abre'); clk(pg, '.ajuda [data-acao=fechar-modal]')
     chk(api(pg, 'precos').get('status') == 401 and api(pg, 'lixeira').get('status') == 401, 'sem login, a API não entrega valores nem a lixeira')
     clk(pg, '[data-acao=login]'); chk(pg.query_selector('form[data-form=login]') is not None and pg.query_selector('.login .fechar-canto') is not None, 'Entrar abre a entrada, que fecha pelo X')
     chk('Entre com o usuário e senha cadastrados.' in texto(pg, '.login') and 'Cadastrar novo usuário' in texto(pg, '.login-ajuda') and 'Procure o administrador' not in texto(pg, '.login-ajuda'), 'entrada com os textos novos e a dica da senha escondida')
@@ -100,6 +102,19 @@ with sync_playwright() as p:
         cria_senha(pg, SENHA_ADMIN)
     chk(pg.query_selector('.modal-camada') is None and pg.query_selector('[data-acao=nova]') is not None and 'Administrador' in texto(pg, '.topo'), 'administrador entra e vê a tela principal')
     clk(pg, '[data-acao=menu-conta]'); chk(all(pg.query_selector(f'[data-acao={a}]') for a in ('equipe', 'lixeira', 'config')), 'menu do administrador com Equipe, Lixeira e Configuração'); clk(pg, '[data-acao=menu-conta]')
+    # Ajuda: no menu da conta, logo acima de Sair; mesmo tamanho das Informações do Sistema, com rolagem por dentro
+    clk(pg, '[data-acao=menu-conta]')
+    itens = pg.evaluate("[...document.querySelectorAll('.dropdown-menu [role=menuitem]')].map(e => e.dataset.acao)")
+    chk(itens[-2:] == ['ajuda', 'sair'], f'Ajuda logo acima de Sair no menu da conta ({itens})')
+    clk(pg, '[data-acao=ajuda]')
+    secs = pg.evaluate("[...document.querySelectorAll('.ajuda .aj-sec h3')].map(e => e.textContent)")
+    chk(secs == ['O sistema', 'Etapas e cores', 'Fluxo de uma demanda', 'Avisos', 'Como fazer', 'Quem pode o quê'], f'Ajuda com as seções ({secs})')
+    chk(len(pg.query_selector_all('.aj-tab tbody tr')) == 6 and pg.query_selector('.aj-fx') is not None and len(pg.query_selector_all('.aj-passos li')) == 7, 'Ajuda com as 6 etapas, o fluxograma e os 7 passos')
+    chk('novo acionamento' in texto(pg, '.ajuda') and 'mudar as datas' in texto(pg, '.ajuda'), 'Ajuda explica a remarcação e o novo acionamento')
+    chk('à mão' not in texto(pg, '.ajuda') and 'sozinha' not in texto(pg, '.ajuda') and 'Demanda apenas incluída no sistema' in texto(pg, '.aj-tab'), 'Ajuda com os textos revisados das etapas (manualmente / automaticamente)')
+    alt = pg.evaluate("document.querySelector('.ajuda').offsetHeight"); clk(pg, '[data-acao=aj-ir][data-v=casos]'); pg.wait_for_timeout(500)
+    chk(pg.evaluate("document.querySelector('.ajuda .modal-body').scrollTop") > 0 and pg.evaluate("document.querySelector('.ajuda').offsetHeight") == alt, 'os assuntos rolam dentro do modal, sem mudar o tamanho')
+    clk(pg, '.ajuda [data-acao=fechar-modal]'); chk(pg.query_selector('.ajuda') is None, 'Ajuda fecha')
 
     # ------------------------------------------------------------------ tela principal
     abas = [e.inner_text() for e in pg.query_selector_all('.sit-aba .aba-nome')]
@@ -115,8 +130,13 @@ with sync_playwright() as p:
     hs = pg.evaluate("['.sit-abas', '#busca', '.l-cab', '.l-pe'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().height))")
     chk(len(set(hs)) == 1, f'abas, filtros, linha de ordenação e paginação com a mesma altura {hs}')
     cab = [e.inner_text().strip() for e in pg.query_selector_all('.l-cab .h-txt')]
-    chk(cab == ['Expediente', 'Local', 'Data de Agendamento', 'Ticket', 'Status', 'Complexidade', 'Responsável'], f'cabeçalho da lista com Data de Agendamento e Complexidade {cab}')
-    clk(pg, '[data-acao=sobre]'); chk(texto(pg, '.sobre-ver') == 'Versão do Sistema: 1.0.0 · Novembro/2026', 'informações do sistema'); clk(pg, '[data-acao=fechar-modal]')
+    chk(cab == ['Expediente', 'Local', 'Data de Agendamento', 'Ticket Principal', 'Status', 'Complexidade', 'Responsável'], f'cabeçalho da lista com Data de Agendamento e Complexidade {cab}')
+    clk(pg, '[data-acao=sobre]'); chk(texto(pg, '.sobre-ver') == 'Versão do Sistema: 1.8.0 · Dezembro/2026', 'informações do sistema com a revisão vigente')
+    alt_sobre = pg.evaluate("document.querySelector('.sobre-sis').offsetHeight")
+    clk(pg, '.sobre-ver [data-acao=sobre-rev]'); chk(pg.evaluate("document.querySelector('.sobre-sis').offsetHeight") == alt_sobre, 'as revisões abrem sem aumentar o modal'); revs = [e.inner_text() for e in pg.query_selector_all('.revisoes .rev-num')]
+    chk(revs[0] == '1.8.0' and revs[-1] == '1.0.0' and len(revs) == 9 and 'Vigente' in texto(pg, '.rev.vigente'), f'clicar na revisão mostra a lista completa ({revs})')
+    clk(pg, '.modal-footer [data-acao=sobre-rev]'); chk(pg.query_selector('.termos') is not None, 'Voltar mostra de novo as informações do sistema')
+    clk(pg, '[data-acao=fechar-modal]')
 
     # ------------------------------------------------------------------ equipe e contas
     clk(pg, '[data-acao=menu-conta]'); clk(pg, '[data-acao=equipe]')
@@ -158,10 +178,22 @@ with sync_playwright() as p:
     pg.fill('#t-principal', ''); pg.type('#t-principal', '1234567890'); chk(pg.input_value('#t-principal') == '1234567', 'o campo do ticket trava no sétimo dígito')
     pg.fill('#n-num', ''); pg.type('#n-num', '1234567890 / 9876543'); chk(pg.input_value('#n-num') == '1234567 / 9876543', 'no campo de subtickets, cada número trava no sétimo dígito')
     ticket(pg, '1831574'); chk(dem(pg, d1)['ticketPrincipal'] == '1831574', 'ticket principal registrado')
+    chk(pg.query_selector('#n-emp') is not None and 'Fechar inclusão' in texto(pg, '[data-acao=inc-sub]'), 'sem subtickets, a inclusão já vem aberta no cartão Subtickets')
+    chk(not pg.is_visible('#n-sdesc'), 'inclusão de subticket: descrição fechada até escolher a empresa')
     sub(pg, 'CDS', '1831360 / 1831390', 'Mudança de Local', 2); chk(len(dem(pg, d1)['subtickets']) == 2 and '2 subtickets' in flash(pg), 'dois subtickets no mesmo campo')
+    chk(pg.query_selector('#n-emp') is not None and pg.query_selector('.tabela-bloco .tabela') is not None, 'depois de incluir, a inclusão continua aberta, acima da lista, no mesmo cartão')
+    clk(pg, '[data-acao=inc-sub]'); chk(pg.query_selector('#n-emp') is None and 'Incluir subticket' in texto(pg, '[data-acao=inc-sub]'), 'Fechar inclusão recolhe o formulário e deixa só a lista')
+    clk(pg, '[data-acao=inc-sub]')
     sub(pg, 'CDS', '183136', 'Instalação'); chk('7 dígitos' in texto(pg, '.erro') and len(dem(pg, d1)['subtickets']) == 2, 'subticket com 6 dígitos não entra')
     # mudar serviço ou quantidade na tabela só marca a alteração; grava e vai ao histórico em Salvar alterações
     n_hist = len(dem(pg, d1)['historico'])
+    # fechado, o subticket é só consulta: serviço e quantidade travados, sem lixeira e sem campo de número
+    chk(pg.is_disabled('#sf-0') and pg.is_disabled('#sq-0') and pg.query_selector('[data-acao=sub-del]') is None and pg.query_selector('#sn-0') is None,
+        'subticket fechado: serviço e quantidade travados, sem lixeira')
+    chk(pg.query_selector('.tabela td.mono [data-acao=copiar].vis[data-v="1831360"]') is not None, 'subticket com o copiar ao lado do número')
+    clk(pg, '[data-acao=sub-desc][data-i="0"]')
+    chk(pg.is_enabled('#sf-0') and pg.is_enabled('#sq-0') and pg.query_selector('[data-acao=sub-del][data-i="0"]') is not None and pg.input_value('#sn-0') == '1831360',
+        'o + abre o subticket para editar: número, serviço, quantidade e a lixeira')
     pg.fill('#sq-0', '3'); pg.dispatch_event('#sq-0', 'change'); espera(pg)
     chk(dem(pg, d1)['subtickets'][0]['quantidade'] == 2 and pg.is_visible('#sujo-txt') and pg.query_selector('[data-acao=salvar-subs]') is not None, 'mudar a quantidade do subticket só marca a alteração, sem gravar')
     clk(pg, '[data-acao=aba][data-v=dados]'); chk(pg.query_selector('.confirma') is not None, 'sair da aba Tickets com alteração pendente pede confirmação')
@@ -183,9 +215,24 @@ with sync_playwright() as p:
     clk(pg, '[data-acao=sub-desc][data-i="0"]'); chk(pg.query_selector('#sd-0') is None, 'o - recolhe a descrição')
     clk(pg, '[data-acao=sub-desc][data-i="0"]'); chk(pg.get_attribute('#sd-0', 'maxlength') == '1000' and '/1000' in texto(pg, '#sd-0-cont') and not pg.get_attribute('#sd-0', 'placeholder'), 'descrição do subticket com até 1000 caracteres e sem texto de exemplo')
     clk(pg, '[data-acao=sub-desc][data-i="0"]')
+    # o número do subticket se corrige com o + aberto (vai ao histórico) e volta ao original
+    clk(pg, '[data-acao=sub-desc][data-i="0"]'); pg.fill('#sn-0', '1831361'); pg.dispatch_event('#sn-0', 'change'); espera(pg)
+    chk(dem(pg, d1)['subtickets'][0]['numero'] == '1831360' and pg.query_selector('[data-acao=salvar-subs]') is not None, 'trocar o número do subticket só marca a alteração')
+    clk(pg, '[data-acao=salvar-subs]'); x = dem(pg, d1)
+    chk(any(t['numero'] == '1831361' for t in x['subtickets']) and x['historico'][-1]['texto'].endswith('número alterado para 1831361.'), 'número do subticket alterado e registrado no histórico')
+    i61 = next(i for i, t in enumerate(x['subtickets']) if t['numero'] == '1831361')
+    clk(pg, f'[data-acao=sub-desc][data-i="{i61}"]'); pg.fill(f'#sn-{i61}', '1831390'); pg.dispatch_event(f'#sn-{i61}', 'change'); espera(pg); clk(pg, '[data-acao=salvar-subs]')
+    chk(any(t['numero'] == '1831361' for t in dem(pg, d1)['subtickets']) and 'já está' in flash(pg), 'número repetido não entra')
+    pg.fill(f'#sn-{i61}', '1831360'); pg.dispatch_event(f'#sn-{i61}', 'change'); espera(pg); clk(pg, '[data-acao=salvar-subs]')
+    chk(any(t['numero'] == '1831360' for t in dem(pg, d1)['subtickets']), 'e volta ao número original')
     # remover subticket pede confirmação
-    sub(pg, 'CDS', '1831399', 'Instalação'); n_sub = len(dem(pg, d1)['subtickets'])
-    clk(pg, f'[data-acao=sub-del][data-i="{n_sub - 1}"]')
+    # descrição já na inclusão: abre ao escolher a empresa e vai junto com o subticket
+    pg.select_option('#n-emp', ''); pg.dispatch_event('#n-emp', 'change'); chk(not pg.is_visible('#n-sdesc'), 'sem empresa, a descrição da inclusão fica fechada')
+    pg.select_option('#n-emp', 'CDS'); chk(pg.is_visible('#n-sdesc') and pg.get_attribute('#n-sdesc', 'maxlength') == '1000', 'escolher a empresa abre a descrição (opcional) da inclusão')
+    pg.fill('#n-sdesc', 'Sala 205')
+    sub(pg, 'CDS', '1831399', 'Instalação'); n_sub = len(dem(pg, d1)['subtickets']); x = dem(pg, d1)
+    chk(x['subtickets'][-1]['descricao'] == 'Sala 205' and x['historico'][-1]['texto'].endswith(', com descrição.') and not pg.is_visible('#n-sdesc'), 'subticket incluído já com a descrição; o campo fecha depois de incluir')
+    clk(pg, f'[data-acao=sub-desc][data-i="{n_sub - 1}"]'); clk(pg, f'[data-acao=sub-del][data-i="{n_sub - 1}"]')
     chk(pg.query_selector('.confirma') is not None and 'Remover Subticket' in texto(pg, '.confirma') and len(dem(pg, d1)['subtickets']) == n_sub, 'remover subticket abre a confirmação, sem remover ainda')
     clk(pg, '.confirma [data-acao=fechar-modal]'); chk(pg.query_selector('.confirma') is None and len(dem(pg, d1)['subtickets']) == n_sub, 'Voltar não remove')
     clk(pg, f'[data-acao=sub-del][data-i="{n_sub - 1}"]'); clk(pg, '.confirma [data-acao=confirmar]')
@@ -199,20 +246,36 @@ with sync_playwright() as p:
     pg.mouse.move(l2['x'] + 5, l2['y'] + 5); pg.mouse.down(); pg.mouse.move(l2['x'] - 95, l2['y'] + 45, steps=5); pg.mouse.up()
     chk(posd() == q1, 'abaixo do nome da comarca (SEI, ticket, datas) o card não se arrasta')
     clk(pg, '[data-acao=aba][data-v=hist]'); chk(posd() == q1, 'o card fica onde foi deixado ao trocar de aba'); clk(pg, '[data-acao=aba][data-v=tickets]')
-    clk(pg, '[data-acao=aba][data-v=dados]'); clk(pg, '[data-acao=status-escolher][data-v=acionada]')
-    chk(dem(pg, d1)['situacao'] == 'nova' and pg.is_enabled('#btn-salvar'), 'trocar o select não muda o status antes de salvar')
-    clk(pg, '#btn-salvar'); x = dem(pg, d1)
-    chk(x['situacao'] == 'acionada' and x['acionadaEm'] == HOJE.isoformat() and x['responsavel'] == ana, 'Acionada ao salvar, com a data do acionamento e o mesmo responsável')
+    # ticket principal: lixeira ao lado do copiar, com confirmação (em Pendente só sai o ticket)
+    chk(pg.query_selector('.tk-reg [data-acao=copiar] + [data-acao=tk-del]') is not None, 'ticket principal com a lixeira ao lado do copiar')
+    clk(pg, '[data-acao=tk-del]'); chk('1831574' in texto(pg, '.confirma.perigo') and dem(pg, d1)['ticketPrincipal'] == '1831574', 'remover o ticket principal pede confirmação')
+    clk(pg, '.confirma [data-acao=fechar-modal]'); chk(dem(pg, d1)['ticketPrincipal'] == '1831574', 'Voltar mantém o ticket principal')
+    clk(pg, '[data-acao=tk-del]'); clk(pg, '.confirma [data-acao=confirmar]'); x = dem(pg, d1)
+    chk(x['ticketPrincipal'] is None and x['situacao'] == 'nova' and 'removido' in flash(pg) and pg.query_selector('.st-bloq .st-acao:disabled') is not None, 'confirmar remove o ticket principal e Marcar como Acionada volta a esmaecer')
+    ticket(pg, '1831574')
+    # Marcar como Acionada: janela de confirmação com o agendamento já preenchido
+    chk(pg.query_selector('.st-bloq') is None, 'com o ticket principal, Marcar como Acionada fica ativo')
+    clk(pg, '[data-acao=acionar-dem]')
+    chk(pg.query_selector('.confirma #mc-ini') is not None and pg.input_value('#mc-ini') == br(x['inicio']) and pg.query_selector('#mc-fim') is not None and pg.query_selector('#mc-hora') is not None,
+        'Marcar como Acionada abre a confirmação com Data de Início, Data para Conclusão e hora')
+    pg.fill('#mc-ini', ''); clk(pg, '.confirma [data-acao=confirmar]')
+    chk('Informe a Data de Início' in texto(pg, '.confirma') and dem(pg, d1)['situacao'] == 'nova', 'sem Data de Início a confirmação não aciona')
+    data(pg, '#mc-ini', x['inicio']); pg.fill('#mc-hora', '25:00'); clk(pg, '.confirma [data-acao=confirmar]')
+    chk('Hora inválida' in texto(pg, '.confirma') and dem(pg, d1)['situacao'] == 'nova', 'hora inválida não aciona')
+    pg.fill('#mc-hora', '09:30'); clk(pg, '.confirma [data-acao=confirmar]'); x = dem(pg, d1)
+    chk(x['situacao'] == 'acionada' and x['acionadaEm'] == HOJE.isoformat() and x['responsavel'] == ana and x['hora'] == '09:30' and pg.query_selector('.confirma') is None,
+        'confirmar aciona, grava o horário, com a data do acionamento e o mesmo responsável')
+    chk(pg.query_selector('#btn-salvar') is None or pg.is_disabled('#btn-salvar'), 'acionar não depende de Salvar alterações')
     # acionamento por engano: volta para Pendente e pode ser acionada de novo
-    chk(texto(pg, '.det-l1 .det-selo') == 'Acionada' and pg.query_selector('.st-ponto') is None and pg.query_selector('.st-trilha .st-acao:not(.st-acionar):not(.st-concluir)[data-v=nova]') is not None,
+    chk(texto(pg, '.det-l1 .det-selo') == 'Acionada' and pg.query_selector('.st-ponto') is None and pg.query_selector('.st-trilha .st-acao:not(.st-acionar):not(.st-concluir)[data-acao=pendente-dem]') is not None,
         'Acionada: selo ao lado do título, sem as bolinhas da trilha, e o botão branco Voltar para Pendente')
-    clk(pg, '[data-acao=aba][data-v=dados]'); clk(pg, '[data-acao=status-escolher][data-v=nova]')
-    chk('Pendente ao salvar' in texto(pg, '.st-trilha') , 'escolher Voltar para Pendente só marca a mudança, até salvar')
-    clk(pg, '[data-acao=status-desfazer]'); chk(pg.query_selector('.st-alvo') is None and pg.query_selector('[data-acao=status-escolher][data-v=nova]') is not None, 'o x desfaz a escolha de status')
-    clk(pg, '[data-acao=status-escolher][data-v=nova]'); clk(pg, '#btn-salvar'); x = dem(pg, d1)
+    clk(pg, '[data-acao=pendente-dem]')
+    chk('Voltar Para Pendente?' in texto(pg, '.confirma') and dem(pg, d1)['situacao'] == 'acionada', 'Voltar para Pendente pede confirmação')
+    clk(pg, '.confirma [data-acao=fechar-modal]'); chk(dem(pg, d1)['situacao'] == 'acionada', 'Voltar (na confirmação) mantém a Acionada')
+    clk(pg, '[data-acao=pendente-dem]'); clk(pg, '.confirma [data-acao=confirmar]'); x = dem(pg, d1)
     chk(x['situacao'] == 'nova' and x['acionadaEm'] is None and x['ticketPrincipal'] == '1831574' and 'Pendente' in flash(pg), 'Acionada volta para Pendente, com o ticket mantido')
     chk(texto(pg, '.det-l1 .det-selo') == 'Pendente' and 'Marcar como Acionada' in texto(pg, '.st-trilha .st-acao.st-acionar'), 'Pendente: selo ao lado do título e o botão amarelo Marcar como Acionada')
-    clk(pg, '[data-acao=status-escolher][data-v=acionada]'); clk(pg, '#btn-salvar')
+    aciona(pg)
     chk(dem(pg, d1)['situacao'] == 'acionada', 'e é acionada de novo')
     # complexidade: no cabeçalho do card, editável em Detalhes e no histórico
     chk('Normal' in texto(pg, '.det-l2') and pg.query_selector('.det-l2 .cx-barras.cx-normal') is not None and 'Região' not in texto(pg, '.det-l2'), 'cabeçalho do card mostra as barras de complexidade (Normal)')
@@ -251,7 +314,26 @@ with sync_playwright() as p:
     # a hora fica só dentro do card
     clk(pg, '[data-acao=sit-aba][data-v=todas]')
     chk(pg.query_selector('.linha-dem .c-hora') is None and '13:00' not in texto(pg, f'[data-acao=abrir][data-id="{d1}"]'), 'a hora não aparece ao lado da data na lista')
-    clk(pg, '[data-acao=vista][data-v=postits]'); chk('13:00' not in texto(pg, '.rolagem'), 'nem no post-it'); clk(pg, '[data-acao=vista][data-v=linhas]')
+    clk(pg, '[data-acao=vista][data-v=postits]'); chk('13:00' not in texto(pg, '.rolagem'), 'nem no post-it')
+    # post-it: o copiar do SEI aparece ao passar o mouse e copia sem abrir o card
+    pi = f'.postit[data-id="{d1}"]'; sei1 = dem(pg, d1)['sei']
+    chk(pg.evaluate(f"document.querySelector('{pi} .mini-copia').getBoundingClientRect().width") == 0, 'post-it: o copiar do SEI fica escondido sem o mouse')
+    pg.hover(f'{pi} .pi-local'); pg.wait_for_timeout(250)
+    chk(pg.evaluate(f"document.querySelector('{pi} .mini-copia').getBoundingClientRect().width") == 0, 'post-it: com o cursor fora do número, o copiar fica escondido')
+    pg.hover(f'{pi} .pi-sei'); pg.wait_for_timeout(250)
+    chk(pg.evaluate(f"document.querySelector('{pi} .mini-copia').getBoundingClientRect().width") > 0, 'post-it: com o mouse em cima, aparece o copiar do SEI')
+    pg.evaluate("navigator.clipboard.writeText = (t) => { window._copiado = t; return Promise.resolve(); }")
+    clk(pg, f'{pi} .mini-copia'); chk(pg.evaluate('window._copiado') == sei1 and pg.query_selector('.det') is None, 'post-it: copia o SEI sem abrir o card')
+    tk1 = dem(pg, d1)['ticketPrincipal']
+    pg.hover(f'{pi} .pi-tk'); pg.wait_for_timeout(250); clk(pg, f'{pi} .pi-tk .mini-copia')
+    chk(pg.evaluate('window._copiado') == tk1 and pg.query_selector('.det') is None, 'post-it: copia o ticket principal sem abrir o card')
+    clk(pg, '[data-acao=vista][data-v=linhas]')
+    chk('Ticket Principal' in texto(pg, '.l-cab .h-tk'), 'coluna da lista se chama Ticket Principal')
+    li = f'.linha-dem[data-id="{d1}"]'
+    pg.hover(f'{li} .local'); pg.wait_for_timeout(250)
+    chk(pg.evaluate(f"[...document.querySelectorAll('{li} .mini-copia')].every((b) => b.getBoundingClientRect().width === 0)"), 'linha: com o cursor fora dos números, o copiar fica escondido')
+    pg.hover(f'{li} .tk-num'); pg.wait_for_timeout(250); clk(pg, f'{li} .c-tk .mini-copia')
+    chk(pg.evaluate('window._copiado') == tk1 and pg.query_selector('.det') is None, 'linha: copia o ticket principal sem abrir o card')
     abre(pg, d1); chk('13:00' in texto(pg, '.det-l2'), 'dentro do card, a hora aparece'); fecha(pg)
     # Período: atalhos, datas digitadas, calendário e validação
     linhas = lambda: sorted(int(e.get_attribute('data-id')) for e in pg.query_selector_all('.linha-dem'))
@@ -293,12 +375,17 @@ with sync_playwright() as p:
     medida = lambda sel: pg.evaluate(f"(() => {{ const r = document.querySelector({sel!r}).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }})()")
     m_card = medida('.modal-content.det'); fecha(pg)
     clk(pg, '[data-acao=nova]'); m_nova = medida('.modal-content.modal-n'); clk(pg, '[data-acao=fechar-modal]')
-    chk(m_card == m_nova == [1140, 800], f'Nova Demanda com a mesma medida do card {m_card} {m_nova}')
+    chk(m_card == m_nova == [1140, 816], f'Nova Demanda com a mesma medida do card {m_card} {m_nova}')
 
     # ------------------------------------------------------------------ demanda antiga: tickets → Para Validação → relatório → concluir
     d4 = nova_demanda(pg, '8.2026.9745/000104-1', 'Canoas', em_dias(-10), resp=ana, fim=em_dias(-9)); clk(pg, '[data-acao=fechar-modal]')
     abre(pg, d4); ticket(pg, '1840000')
     sub(pg, 'CDS', '1840001', 'Mudança de Local', 2)
+    # copiar tickets em texto: só o que está cadastrado (sem "Selbetti: -" nem outras empresas vazias)
+    pg.evaluate("navigator.clipboard.writeText = (t) => { window._copiado = t; return Promise.resolve(); }")
+    clk(pg, '[data-acao=menu-mais]'); clk(pg, '[data-acao=copiar-tickets]')
+    copiado = pg.evaluate('window._copiado')
+    chk(copiado == 'Ticket: 1840000\tCDS: 1840001', f'copiar tickets só com as empresas que têm subtickets ({copiado!r})')
     chk(dem(pg, d4)['situacao'] == 'pendente', 'demanda antiga com ticket e subticket vai direto para Para Validação')
     chk('Concluir demanda' in texto(pg, '.st-trilha .st-acao.st-concluir') and pg.query_selector('.det-pe [data-acao=concluir-dem]') is None and 'aguardando' not in texto(pg, '.st-trilha'),
         'Para Validação: o botão verde Concluir demanda fica à direita das abas, não no rodapé')
@@ -325,6 +412,17 @@ with sync_playwright() as p:
     chk(desc.count('utiliza o valor de verba de R$2.462,70') == 1 and 'ticket 1840002' in desc, 'só o ticket sem metro linear leva a frase da verba')
     chk('Desinstalação de multifuncional Selbetti' in desc and 'Salas de Audiência Digital' in desc, 'textos próprios da Selbetti e da WECOM')
     chk(pg.input_value('#rl-origem') == 'Foro da Comarca de Canoas' and 'DMP' not in pg.input_value('#rl-destino'), 'a Desinstalação da Selbetti não conta para origem e destino')
+    chk('Arraste' not in texto(pg, '.janela.relat .modal-footer'), 'relatório sem a frase de arrastar no rodapé')
+    cx = pg.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const ck = [...document.querySelectorAll('.rl-servs .rl-ck')].map((x) => x.getBoundingClientRect());
+      return { n: ck.length, esq: ck[0].left - r('#rl-acion').left, dir: r('#rl-exec').right - ck[ck.length - 1].right }; }""")
+    chk(cx['n'] == 4 and abs(cx['esq']) <= 1 and abs(cx['dir']) <= 1, f'serviços realizados alinhados às bordas dos campos ({cx})')
+    # WECOM fora da soma: tira todos os serviços da WECOM e esmaece o check da Infraestrutura
+    chk(pg.is_checked('#rl-wecom') and pg.is_enabled('#rl-infra'), 'check da WECOM marcado e o da Infraestrutura ativo ao abrir')
+    pg.uncheck('#rl-wecom'); espera(pg)
+    chk(pg.input_value('#rl-custo') == 'R$ 320,00' and pg.is_disabled('#rl-infra') and pg.query_selector('.rl-ck.esmaecido #rl-infra') is not None, 'sem a WECOM: custo só da CDS e Infraestrutura esmaecida')
+    chk(pg.input_value('#rl-itens').count('Os valores referentes aos serviços realizados pela contratada WECOM não estão incluídos no valor global deste relatório.') == 1 and 'A demanda referente a Instalação' not in pg.input_value('#rl-itens') and 'O valor de Instalação' not in pg.input_value('#rl-itens'), 'sem a WECOM: só a frase da WECOM fora do valor global')
+    pg.check('#rl-wecom'); espera(pg)
+    chk(pg.input_value('#rl-custo') == 'R$ 3.111,06' and pg.is_enabled('#rl-infra') and pg.query_selector('.rl-ck.esmaecido') is None, 'WECOM de volta: custo completo e Infraestrutura ativa')
     pg.uncheck('#rl-infra'); espera(pg)
     chk(pg.input_value('#rl-custo') == 'R$ 320,00' and pg.input_value('#rl-itens').count('O valor de Instalação de Infraestrutura (WECOM) referente ao Contrato de Salas de Audiências Digitais, não consta na soma') == 1 and 'verba' not in pg.input_value('#rl-itens'), 'desmarcar a Infraestrutura tira o valor e troca a frase por uma só, com dois tickets de Infraestrutura')
     with pg.expect_download() as dl: clk(pg, '[data-acao=baixar-relatorio]')
@@ -338,6 +436,13 @@ with sync_playwright() as p:
     clk(pg, '[data-acao=aba][data-v=dados]')
     chk(pg.is_disabled('#f-desc') and pg.query_selector('form[data-form=principal]') is None, 'demanda concluída fica somente leitura')
     clk(pg, '[data-acao=menu-mais]'); chk(pg.query_selector('[data-acao=relatorio]') is not None, 'concluída: Mais ações tem Gerar relatório'); clk(pg, '[data-acao=menu-mais]')
+    # concluída: o + de cada subticket abre a descrição só para leitura
+    clk(pg, '[data-acao=aba][data-v=tickets]'); n4 = len(x['subtickets'])
+    chk(len(pg.query_selector_all('[data-acao=sub-desc]')) == n4, 'concluída: todo subticket tem o + para ler a descrição')
+    clk(pg, '[data-acao=sub-desc][data-i="0"]')
+    chk(pg.query_selector('tr.sub-desc .sub-desc-txt') is not None and pg.query_selector('tr.sub-desc textarea, #sn-0, [data-acao=sub-del]') is None and pg.is_disabled('#sf-0'),
+        'concluída: o + mostra a descrição sem campos para editar e sem lixeira')
+    clk(pg, '[data-acao=sub-desc][data-i="0"]')
     # pelo endereço da rede (http://IP:8088) o navegador não oferece a área de transferência moderna: a cópia usa o caminho antigo
     pg.evaluate("Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true })")
     pg.click('.det-l2 .mini-copia[data-acao=copiar]', timeout=5000); espera(pg)
@@ -368,6 +473,10 @@ with sync_playwright() as p:
     clk(pg, f'[data-acao=restaurar][data-id="{d3}"]'); chk(d3 in ids(pg), 'restaurar devolve a demanda'); clk(pg, '[data-acao=fechar-modal]')
     # demanda vencida para a Ana: as bolinhas dela são conferidas quando ela entrar
     d6 = nova_demanda(pg, '8.2026.9745/000106-1', 'Torres', em_dias(-1), resp=ana); clk(pg, '[data-acao=fechar-modal]')
+    # sem ticket principal: Marcar como Acionada esmaecido, sem clique e sem frase de erro
+    abre(pg, d6)
+    chk(pg.query_selector('.st-bloq .st-acao.st-acionar:disabled') is not None and pg.query_selector('[data-acao=acionar-dem]') is None, 'sem ticket principal, Marcar como Acionada fica esmaecido e não clica')
+    fecha(pg)
 
     # ------------------------------------------------------------------ o técnico entra com a senha temporária
     sai(pg); chk(pg.query_selector('form[data-form=login]') is None and pg.query_selector('[data-acao=login]') is not None and pg.query_selector('[data-acao=nova]') is None and 'saiu' in flash(pg), 'sair volta à consulta, sem a Nova demanda')
@@ -381,6 +490,11 @@ with sync_playwright() as p:
     chk(all(p.get('login') is None for p in api(pg, 'pessoas')), 'sem login, a lista de pessoas não mostra o usuário de ninguém')
     clk(pg, '[data-acao=sit-aba][data-v=todas]')
     chk(len(pg.query_selector_all('.linha-dem')) > 0 and pg.query_selector('.nv-ponto') is None, 'sem login, nenhuma bolinha aparece')
+    chk('Plex' not in pg.evaluate("getComputedStyle(document.querySelector('.linha-dem .sei')).fontFamily"), 'SEI da lista na fonte do texto, não na mono')
+    paleta = ['rgb(46, 111, 122)', 'rgb(134, 101, 15)', 'rgb(101, 83, 160)', 'rgb(79, 91, 105)', 'rgb(43, 122, 75)', 'rgb(169, 86, 31)', 'rgb(45, 92, 156)', 'rgb(158, 63, 58)', 'rgb(55, 65, 81)']
+    cores_av = pg.evaluate("[...document.querySelectorAll('.linha-dem .avatar:not(.setor)')].map(e => getComputedStyle(e).backgroundColor)")
+    chk(cores_av and all(c in paleta for c in cores_av), f'bolinhas das pessoas com as cores da paleta nova ({set(cores_av)})')
+    chk(pg.evaluate("getComputedStyle(document.querySelector('.linha-dem .avatar')).lineHeight") in ('11px', 'normal') or pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.linha-dem .avatar')).lineHeight) === parseFloat(getComputedStyle(document.querySelector('.linha-dem .avatar')).fontSize)"), 'iniciais com linha de 1 (no centro da bolinha)')
     entra(pg, 'ana.souza', senha_ana); chk(pg.query_selector('form[data-form=senha]') is not None, 'senha temporária exige criar a senha pessoal')
     cria_senha(pg, 'senha-da-ana-1')
     chk('Ana Souza' in texto(pg, '.topo'), 'técnico entra depois de criar a senha')

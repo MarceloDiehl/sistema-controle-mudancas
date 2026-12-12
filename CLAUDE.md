@@ -32,18 +32,30 @@ uso e o fluxo.
   continuam `COORDENADOR`); toda conta nova é de técnico. Nome com até 30 caracteres; usuário da rede com até 20. Na tela não aparece mais "Coordenador".
   Excluir técnico: transfere as abertas; sem nenhum registro, apaga; com registro, só desativa (o histórico fica).
   Bolinhas de aviso (azul: novidade não aberta; vermelha: início chegou sem acionar) só com login e só nas demandas
-  de quem entrou; o aviso só some quando o próprio destinatário abre o card. Sessão cai após 1 hora sem uso.
+  de quem entrou; o aviso só some quando o próprio destinatário abre o card. Sem contador na tela; o servidor encerra a sessão depois de 8 horas sem uso (ou em Sair).
 - Card: selo do status ao lado do nome do foro; à direita das abas, só o botão da etapa (Pendente: "Marcar como
   Acionada", amarelo; Acionada: "Voltar para Pendente", branco; Para Validação: "Concluir demanda", verde). Em
-  Atendimento, Concluída e Cancelada ficam sem botão.
+  Atendimento, Concluída e Cancelada ficam sem botão. Sem ticket principal, "Marcar como Acionada" fica esmaecido (sem frase de erro). Os três botões abrem janela de
+  confirmação (não dependem de Salvar alterações); a de acionar pede Data de Início, Data para Conclusão e hora.
+- Alturas: 36 px (controles, cabeçalho da lista e das tabelas), 48 px (abas do card, cabeçalho das caixas, linhas), 64 px (topo),
+  96 px (cabeçalho dos modais). Bolinhas das pessoas: paleta `CORES_EQUIPE` (as cores antigas gravadas são convertidas na tela).
+  Ajuda no menu da conta, acima de Sair; sem login, num botão redondo (?) ao lado de Entrar. Cancelada fica branca na
+  lista e nos post-its (no card, o cinza).
 - Sistema em produção com dados reais: nenhuma mudança na estrutura do banco (tabelas, colunas, ENUMs) sem combinar.
   Mudança combinada vai também num script `db/atualizacao_*.sql`, rodado no banco em uso antes de trocar o .jar.
 - Tickets: principal e subtickets com 7 dígitos. Subticket é único entre todas as demandas (repetido bloqueia)
-  e tem descrição opcional (1000 caracteres; só no card; o histórico registra só que foi incluída, alterada
+  e tem descrição opcional (1000 caracteres; aberta já na inclusão ao escolher a empresa; só no card; o histórico registra só que foi incluída, alterada
   ou removida). Informações adicionais: 250 caracteres.
-  Ticket principal ou SEI repetido só avisam. Local só da lista do catálogo.
+  O + do subticket abre a edição (número, serviço, quantidade, metro, descrição e a lixeira); fechado, só consulta.
+  Ticket principal ou SEI repetido só avisam. O ticket principal sai pela lixeira só em Pendente e Acionada (a Acionada
+  volta para Pendente). Local só da lista do catálogo.
 - Custo do relatório: CDS = quantidade × preço da região; WECOM Realocação e Instalação = quantidade × valor;
   Infraestrutura = metro linear × valor do metro (a quantidade não multiplica) ou, sem metro, uma verba de 15 m por
-  ticket. O check "Somar a Infraestrutura" desmarcado tira o valor e troca a observação por uma frase única.
+  ticket. O check "Somar a Infraestrutura" desmarcado tira o valor e troca a observação por uma frase única. O check
+  "Somar custos referente aos serviços da Wecom" desmarcado tira toda a WECOM, esmaece o da Infraestrutura e põe só a
+  frase "Os valores referentes aos serviços realizados pela contratada WECOM não estão incluídos no valor global deste relatório."
 - Textos: a informação de acionamento sai em blocos (Agendamento / Tickets); o relatório termina sempre com
-  "Era o que cabia informar.".
+  "Era o que cabia informar.". "Copiar tickets em texto" leva só o que está cadastrado (sem "Empresa: -").
+- Modais: cabeçalho de 96 px, faixas (abas e cabeçalho das caixas) de 48 px, calha de 24 px nos lados, entre as caixas
+  e até o rodapé; rodapé de 56 px. Card, Nova Demanda e Equipe: 1140 × 816. A versão vigente e a lista de revisões
+  ficam em `REVISOES` (js) e no `pom.xml`.

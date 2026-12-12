@@ -163,6 +163,8 @@ class ApiTest {
         body(json(post("/api/mudancas/" + id + "/subtickets"), "{\"empresa\":\"WECOM\",\"numeros\":\"" + ticket() + "\",\"servico\":\"Realocação\",\"quantidade\":1}"), tec);
         String c = body(get("/api/mudancas/" + id + "/custo"), tec);
         assertThat(((Number) JsonPath.read(c, "$.infra")).longValue()).isEqualTo(246270 + 32836);
+        // a parte da WECOM: Infraestrutura e Realocação (sem a CDS)
+        assertThat(((Number) JsonPath.read(c, "$.wecom")).longValue()).isEqualTo(246270 + 32836 + 412186);
         assertThat(((Number) JsonPath.read(c, "$.total")).longValue()).isEqualTo(32000 + 246270 + 32836 + 412186);
         assertThat((List<String>) JsonPath.read(c, "$.verbas[*].numero")).containsExactly(infraSemMetro);
         // o coordenador muda um valor e o custo acompanha
@@ -231,6 +233,67 @@ class ApiTest {
     }
 
     @Test
+    void acionarComAgendamentoNaJanela() throws Exception {
+        MockHttpSession tec = novoTecnico();
+        String id = criar(tec, "", "Canoas");
+        body(json(put("/api/mudancas/" + id + "/ticket"), "{\"numero\":\"" + ticket() + "\"}"), tec);
+        String ini = LocalDate.now().plusDays(5).toString(); String fim = LocalDate.now().plusDays(6).toString();
+        // datas inválidas não acionam
+        assertThat(status(json(patch("/api/mudancas/" + id + "/situacao"), "{\"situacao\":\"acionada\",\"inicio\":\"" + fim + "\",\"fim\":\"" + ini + "\"}"), tec)).isEqualTo(400);
+        assertThat(status(json(patch("/api/mudancas/" + id + "/situacao"), "{\"situacao\":\"acionada\",\"inicio\":\"" + ini + "\",\"hora\":\"25:00\"}"), tec)).isEqualTo(400);
+        String r = body(json(patch("/api/mudancas/" + id + "/situacao"), "{\"situacao\":\"acionada\",\"inicio\":\"" + ini + "\",\"fim\":\"" + fim + "\",\"hora\":\"13:00\"}"), tec);
+        assertThat((String) JsonPath.read(r, "$.demanda.situacao")).isEqualTo("acionada");
+        assertThat((String) JsonPath.read(r, "$.demanda.inicio")).isEqualTo(ini);
+        assertThat((String) JsonPath.read(r, "$.demanda.fim")).isEqualTo(fim);
+        assertThat((String) JsonPath.read(r, "$.demanda.hora")).isEqualTo("13:00");
+        assertThat((List<String>) JsonPath.read(r, "$.demanda.historico[*].texto")).anyMatch(t -> t.startsWith("Agendamento alterado para "));
+    }
+
+    @Test
+    void numeroDoSubticketPodeSerCorrigido() throws Exception {
+        MockHttpSession tec = novoTecnico();
+        String id = criar(tec, LocalDate.now().plusDays(3).toString(), "Canoas");
+        String a = ticket(), b = ticket(), novo = ticket();
+        body(json(post("/api/mudancas/" + id + "/subtickets"), "{\"empresa\":\"CDS\",\"numeros\":\"" + a + " / " + b + "\",\"servico\":\"Mudança de Local\",\"quantidade\":1}"), tec);
+        String outra = criar(tec, LocalDate.now().plusDays(3).toString(), "Pelotas"); String c = ticket();
+        body(json(post("/api/mudancas/" + outra + "/subtickets"), "{\"empresa\":\"CDS\",\"numeros\":\"" + c + "\",\"servico\":\"Mudança de Local\",\"quantidade\":1}"), tec);
+        String url = "/api/mudancas/" + id + "/subtickets/" + a;
+        // 7 dígitos, não repete na mesma demanda nem em outra
+        assertThat(status(json(patch(url), "{\"campo\":\"numero\",\"valor\":\"123456\"}"), tec)).isEqualTo(400);
+        assertThat(status(json(patch(url), "{\"campo\":\"numero\",\"valor\":\"" + b + "\"}"), tec)).isEqualTo(409);
+        assertThat(status(json(patch(url), "{\"campo\":\"numero\",\"valor\":\"" + c + "\"}"), tec)).isEqualTo(409);
+        String r = body(json(patch(url), "{\"campo\":\"numero\",\"valor\":\"" + novo + "\"}"), tec);
+        assertThat((List<String>) JsonPath.read(r, "$.demanda.subtickets[*].numero")).contains(novo, b).doesNotContain(a);
+        assertThat((List<String>) JsonPath.read(r, "$.demanda.historico[*].texto")).anyMatch(t -> t.endsWith("número alterado para " + novo + "."));
+    }
+
+    @Test
+    void ticketPrincipalPodeSerRemovido() throws Exception {
+        MockHttpSession tec = novoTecnico();
+        String id = criar(tec, LocalDate.now().plusDays(3).toString(), "Canoas");
+        String tk = ticket();
+        body(json(put("/api/mudancas/" + id + "/ticket"), "{\"numero\":\"" + tk + "\"}"), tec);
+        // em Pendente, só sai o ticket
+        String r = body(delete("/api/mudancas/" + id + "/ticket").with(csrf()), tec);
+        assertThat((Object) JsonPath.read(r, "$.demanda.ticketPrincipal")).isNull();
+        assertThat((String) JsonPath.read(r, "$.demanda.situacao")).isEqualTo("nova");
+        assertThat((List<String>) JsonPath.read(r, "$.demanda.historico[*].texto")).contains("Ticket principal " + tk + " removido.");
+        // em Acionada, a demanda volta para Pendente
+        body(json(put("/api/mudancas/" + id + "/ticket"), "{\"numero\":\"" + tk + "\"}"), tec);
+        body(json(patch("/api/mudancas/" + id + "/situacao"), "{\"situacao\":\"acionada\"}"), tec);
+        r = body(delete("/api/mudancas/" + id + "/ticket").with(csrf()), tec);
+        assertThat((String) JsonPath.read(r, "$.demanda.situacao")).isEqualTo("nova");
+        assertThat((Object) JsonPath.read(r, "$.demanda.acionadaEm")).isNull();
+        // Em Atendimento: não sai (só troca o número)
+        String hoje = criar(tec, LocalDate.now().toString(), "Canoas");
+        body(json(put("/api/mudancas/" + hoje + "/ticket"), "{\"numero\":\"" + ticket() + "\"}"), tec);
+        body(json(patch("/api/mudancas/" + hoje + "/situacao"), "{\"situacao\":\"acionada\"}"), tec);
+        assertThat(status(delete("/api/mudancas/" + hoje + "/ticket").with(csrf()), tec)).isEqualTo(409);
+        // sem login, nada
+        assertThat(mvc.perform(delete("/api/mudancas/" + id + "/ticket").with(csrf())).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
     void descricaoDoSubticketEInformacoesCom250() throws Exception {
         MockHttpSession tec = novoTecnico();
         String id = criar(tec, LocalDate.now().plusDays(3).toString(), "Canoas");
@@ -252,6 +315,20 @@ class ApiTest {
                 + LocalDate.now().plusDays(3) + "\",\"informacoes\":\"%s\"}";
         assertThat(status(json(put("/api/mudancas/" + id), dados.formatted("i".repeat(250))), tec)).isEqualTo(200);
         assertThat(status(json(put("/api/mudancas/" + id), dados.formatted("i".repeat(251))), tec)).isEqualTo(400);
+    }
+
+    @Test
+    void descricaoDoSubticketJaNaInclusao() throws Exception {
+        MockHttpSession tec = novoTecnico();
+        String id = criar(tec, LocalDate.now().plusDays(3).toString(), "Canoas");
+        String n = ticket();
+        String inclusao = "{\"empresa\":\"CDS\",\"numeros\":\"%s\",\"servico\":\"Instalação\",\"quantidade\":1,\"descricao\":\"%s\"}";
+        // acima de 1000 caracteres nada é incluído
+        assertThat(status(json(post("/api/mudancas/" + id + "/subtickets"), inclusao.formatted(n, "x".repeat(1001))), tec)).isEqualTo(400);
+        String r = body(json(post("/api/mudancas/" + id + "/subtickets"), inclusao.formatted(n, "  Sala 1001, 2º andar ")), tec);
+        assertThat((String) JsonPath.read(r, "$.demanda.subtickets[0].descricao")).isEqualTo("Sala 1001, 2º andar");
+        // o histórico registra só que veio com descrição, não o texto
+        assertThat((List<String>) JsonPath.read(r, "$.demanda.historico[*].texto")).anyMatch(t -> t.endsWith(", com descrição.")).noneMatch(t -> t.contains("Sala 1001"));
     }
 
     @Test

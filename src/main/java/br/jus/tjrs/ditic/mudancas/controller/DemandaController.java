@@ -59,6 +59,11 @@ public class DemandaController {
         return servico.registrarTicket(id, req, u);
     }
 
+    @DeleteMapping("/mudancas/{id}/ticket")
+    public DemandaDtos.Resposta removerTicket(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado u) {
+        return servico.removerTicket(id, u);
+    }
+
     @PostMapping("/mudancas/{id}/subtickets")
     public DemandaDtos.Resposta incluirSubtickets(@PathVariable Long id, @RequestBody DemandaDtos.NovosSubtickets req, @AuthenticationPrincipal UsuarioLogado u) {
         return servico.incluirSubtickets(id, req, u);
