@@ -596,6 +596,7 @@
     <b>DITIC-DSUP</b><span>&nbsp;| <span class="longo">Controle de </span>Mudanças</span>
   </button>
   ${E.carregado ? `<div class="topo-acoes">
+    ${E.usuario ? '' : '<div class="sep-v" aria-hidden="true"></div>'}
     ${E.usuario ? `<button type="button" class="btn btn-primary btn-pill btn-nova" data-acao="nova" title="Nova demanda de mudança">${I.mais}<span>Nova demanda</span></button>
     <div class="sep-v" aria-hidden="true"></div>` : ''}
     ${telaConta()}
@@ -639,7 +640,9 @@
 
   function telaPainel() {
     const base = E.demandas;
-    const ls = visiveis();
+    // 7 dígitos de um subticket: o card da demanda dá lugar ao do subticket, que é exatamente o que se pesquisou
+    const achado = subticketExato(E.busca);
+    const ls = visiveis().filter((d) => !achado || d !== achado.d);
     const POR_FOLHA = porFolha();
     const total = Math.max(1, Math.ceil(ls.length / POR_FOLHA));
     E.folha = Math.min(Math.max(1, E.folha), total);
@@ -692,7 +695,8 @@
       }).join('')}
     </div>
     <div class="rolagem ${E.vista === 'postits' ? 'postits' : ''}">
-      ${folha.length ? folha.map(E.vista === 'postits' ? telaPostit : telaLinha).join('') : `<div class="vazio-lista">
+      ${achado && E.folha === 1 ? (E.vista === 'postits' ? telaSubPostit : telaSubLinha)(achado) : ''}
+      ${folha.length ? folha.map(E.vista === 'postits' ? telaPostit : telaLinha).join('') : achado ? '' : `<div class="vazio-lista">
         <span class="vazio-ico">${svg(26, '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 10h16M9 14.5h6"/>', 1.7)}</span>
         <b>Nenhuma demanda por aqui</b>
         <span>Ajuste a pesquisa ou escolha outra situação nas abas acima.</span>
@@ -701,7 +705,7 @@
     </div>
     <div class="l-pe">
       <span class="esq">
-        <span>${ls.length ? `Mostrando ${ini + 1}–${ini + folha.length} de ${ls.length} ${ls.length === 1 ? 'demanda' : 'demandas'}` : 'Nenhuma demanda'}</span>
+        <span>${achado ? 'Subticket encontrado' + (ls.length ? ' · ' : '') : ''}${ls.length ? `Mostrando ${ini + 1}–${ini + folha.length} de ${ls.length} ${ls.length === 1 ? 'demanda' : 'demandas'}` : achado ? '' : 'Nenhuma demanda'}</span>
         ${filtrando ? '<button type="button" class="link" data-acao="limpar">Limpar pesquisa e filtros</button>' : ''}
         ${flash('pagina')}
       </span>
@@ -1058,7 +1062,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   // ------------------------------------------------------------------ outros modais
   function telaModal() {
     if (!E.modal) return '';
-    const m = { nova: modalNova, sobre: modalSobre, ajuda: modalAjuda, confirmar: modalConfirmar, login: modalLogin, equipe: modalEquipe, acionamento: modalAcionamento, lixeira: modalLixeira, senha: modalSenha, config: modalConfig }[E.modal];
+    const m = { nova: modalNova, sobre: modalSobre, ajuda: modalAjuda, confirmar: modalConfirmar, login: modalLogin, equipe: modalEquipe, acionamento: modalAcionamento, lixeira: modalLixeira, senha: modalSenha, config: modalConfig, subticket: modalSubticket }[E.modal];
     // a confirmação da Configuração abre por cima dela; ao voltar, a Configuração não repete a animação
     const camada = (fn, cls, anim) => `<div class="modal d-block modal-camada ${cls} ${anim ? 'anim' : ''}" tabindex="-1" data-acao="fundo-modal"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">${fn ? fn() : ''}</div></div>`;
     const voltou = E.modal === 'config' && E._k && E._k.modal === 'confirmar';
@@ -1787,7 +1791,9 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     const comWecom = !cw || cw.checked;
     if (ci) { ci.disabled = !comWecom; ci.closest('.rl-ck').classList.toggle('esmaecido', !comWecom); }
     const somar = comWecom && (!ci || ci.checked);
-    const custo = document.getElementById('rl-custo'); if (custo) custo.value = moeda(r.total - (!comWecom ? r.wecom : somar ? 0 : r.infra));
+    // sem nada na soma (ex.: só WECOM e o check desmarcado), o custo fica "-" em vez de R$ 0,00
+    const resto = Math.round((r.total - (!comWecom ? r.wecom : somar ? 0 : r.infra)) * 100) / 100;
+    const custo = document.getElementById('rl-custo'); if (custo) custo.value = resto > 0 ? moeda(resto) : '-';
     const desc = document.getElementById('rl-itens');
     if (desc) desc.value = paragrafos(desc.value).filter((x) => !RE_OBS.test(x)).concat(!comWecom ? [OBS_SEM_WECOM] : somar ? r.notas : r.notasSemInfra).join('\n\n');
   }
@@ -1836,6 +1842,77 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
 </div>`;
   }
 
+  // ------------------------------------------------------------------ subticket achado pela pesquisa da lista
+  // Com os 7 dígitos de um subticket na pesquisa (colar "1.831.574" também serve), o card da demanda dele vira
+  // o card do subticket (um ticket cinza, no alto da lista); o clique abre as informações dele. Só subticket (o ticket principal já está na linha da
+  // demanda); o número é único entre as demandas, e as da lixeira ficam de fora. Sem custo: serve também sem login.
+  function subticketExato(busca) {
+    const n = String(busca || '').trim().replace(/[.\s]/g, '');
+    if (!/^\d{7}$/.test(n)) return null;
+    for (const d of E.demandas) { const s = d.subtickets.find((x) => x.numero === n); if (s) return { d, s }; }
+    return null;
+  }
+  const qtdSub = (s) => [s.quantidade ? 'Qtd. ' + s.quantidade : '', s.metro ? s.metro + ' m' : ''].filter(Boolean).join(' · ');
+  function telaSubLinha({ d, s }) {
+    const q = qtdSub(s);
+    return `
+<article class="tk-card tk-linha" data-acao="ver-sub" data-id="${d.id}" data-v="${esc(s.numero)}" tabindex="0" role="button" aria-label="Subticket ${esc(s.numero)}, ${esc(s.empresa)}: ver as informações"><div class="tk-forma">
+  <span class="tk-l-id">${I.ticket}<small>Subticket</small><span class="pt-n">${esc(s.numero)}</span></span>
+  <span class="tk-l-serv"><span class="badge pt-tipo">${esc(s.empresa)}</span><span class="tk-txt">${esc(s.finalidade || 'Serviço não informado')}${q ? ' · ' + esc(q) : ''}</span></span>
+  <span class="tk-l-dem"><span class="tk-txt">da demanda ${esc(d.sei || 'fora do SEI')} · ${esc(d.comarca || 'Local não informado')}</span><span class="pt-sit" data-sit="${esc(d.situacao)}"><span class="badge selo">${esc(sit(d.situacao).um)}</span></span></span>
+</div></article>`;
+  }
+  function telaSubPostit({ d, s }) {
+    const q = qtdSub(s);
+    return `
+<article class="tk-card tk-postit" data-acao="ver-sub" data-id="${d.id}" data-v="${esc(s.numero)}" tabindex="0" role="button" aria-label="Subticket ${esc(s.numero)}, ${esc(s.empresa)}: ver as informações"><div class="tk-forma">
+  <div class="tk-p-topo"><span class="tk-p-rot">${I.ticket}Subticket</span><span class="badge pt-tipo">${esc(s.empresa)}</span></div>
+  <span class="tk-p-num">${esc(s.numero)}</span>
+  <p class="tk-p-serv">${esc(s.finalidade || 'Serviço não informado')}${q ? `<small>${esc(q)}</small>` : ''}</p>
+  <div class="tk-p-pe">
+    <span class="tk-txt">${esc(d.sei || 'Fora do SEI')}</span>
+    <div class="pi-linha"><span class="tk-txt">${esc(d.comarca || 'Local não informado')}</span><span class="pt-sit" data-sit="${esc(d.situacao)}"><span class="badge selo">${esc(sit(d.situacao).um)}</span></span></div>
+  </div>
+</div></article>`;
+  }
+  // quem está com a demanda, como no cabeçalho do card
+  function respTexto(d) {
+    const u = usr(d.responsavel);
+    if (d.situacao === 'concluida' && !d.responsavel) return 'Setor' + (d.tecnico ? ' · atendida por ' + esc(nomeUsr(d.tecnico)) : '');
+    if (!u) return 'Sem responsável';
+    return esc(u.id === COORD ? 'Administrador' : u.nome) + (u.id === COORD && d.tecnico ? ' · técnico ' + esc(nomeUsr(d.tecnico)) : '');
+  }
+  function modalSubticket() {
+    const d = demanda(E.modalDados && E.modalDados.id);
+    const s = d && d.subtickets.find((x) => x.numero === E.modalDados.numero);
+    if (!s) return '';
+    const copia = (n, rot) => `<button type="button" class="mini-copia vis" data-acao="copiar" data-v="${esc(n)}" aria-label="Copiar o ${rot} ${esc(n)}" title="Copiar número">${I.copiar}</button>`;
+    const campo = (rot, val, cls) => `<div class="pt-campo ${cls || ''}"><dt>${rot}</dt><dd>${val}</dd></div>`;
+    const vazio = (t) => `<span class="pt-vazio">${t}</span>`;
+    const tk = bloco('Subticket', `<span class="badge pt-tipo">${esc(s.empresa)}</span>`, `<dl class="pt-dl">
+        ${campo('Número', `<span class="pt-n pt-grande">${esc(s.numero)}</span>${copia(s.numero, 'subticket')}`)}
+        ${campo('Serviço', s.finalidade ? esc(s.finalidade) : vazio('Não informado'))}
+        ${campo('Quantidade', s.quantidade ? esc(s.quantidade) : vazio('—'))}
+        ${campo('Metro linear', s.metro ? esc(s.metro) + ' m' : vazio('—'))}
+        ${campo('Ticket principal da demanda', d.ticketPrincipal ? `<span class="pt-n">${esc(d.ticketPrincipal)}</span>${copia(d.ticketPrincipal, 'ticket principal')}` : vazio('Sem ticket principal'), 'largo')}
+        ${campo('Descrição', s.descricao ? `<span class="pt-desc">${esc(s.descricao)}</span>` : vazio('Sem descrição.'), 'largo')}
+      </dl>`);
+    const dem = `<div class="pt-sit" data-sit="${esc(d.situacao)}">${bloco('Demanda', `<span class="pt-cab-dem">${barrasCx(d, true)}${seloStatus(d)}</span>`, `<dl class="pt-dl">
+        ${campo('Local', esc(predio(d.comarca) || 'Local não informado'), 'duplo')}
+        ${campo('Expediente SEI', d.sei ? `<span class="pt-n pt-sei">${esc(d.sei)}</span>${copia(d.sei, 'expediente')}` : 'Fora do SEI', 'duplo')}
+        ${campo('Agendamento', d.inicio ? esc(agendaComHora(d)) : vazio('A agendar'), 'duplo')}
+        ${campo('Responsável', `<span class="pt-resp">${avatarCarga(d, 'xs')}<span>${respTexto(d)}</span></span>`, 'duplo')}
+        ${campo('Descrição da demanda', d.descricao ? `<span class="pt-desc">${esc(d.descricao)}</span>` : vazio('Sem descrição.'), 'largo')}
+      </dl>`)}</div>`;
+    return `
+<div class="modal-content modal-m sub-ver" role="dialog" aria-modal="true" aria-labelledby="sv-tit">
+  <header class="modal-header"><div><h2 class="modal-title" id="sv-tit">Subticket ${esc(s.numero)}</h2><p>As informações do subticket e da demanda a que ele pertence.</p></div>
+    <button type="button" class="btn btn-icone" data-acao="fechar-modal" aria-label="Fechar">${I.fechar}</button></header>
+  <div class="modal-body corpo-blocos sv-corpo">${tk}${dem}</div>
+  <footer class="modal-footer">${flash('subticket')}<span class="esp"></span><button type="button" class="btn btn-outline-secondary btn-lg" data-acao="fechar-modal">Fechar</button><button type="button" class="btn btn-primary btn-lg" data-acao="sub-abrir" data-id="${d.id}">Abrir demanda</button></footer>
+</div>`;
+  }
+
   function modalConfirmar() {
     const c = E.modalDados; const erM = E.erros.motivo;
     return `
@@ -1862,7 +1939,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
   // mensagens de confirmação: aparecem dentro da tela em uso, em verde com check
   function ondeFlash() {
     if (E.modal === 'nova') return (E.modalDados && E.modalDados.sucesso) ? 'suc' : 'nova';
-    if (E.modal === 'sobre' || E.modal === 'equipe' || E.modal === 'acionamento' || E.modal === 'lixeira') return E.modal;
+    if (E.modal === 'sobre' || E.modal === 'equipe' || E.modal === 'acionamento' || E.modal === 'lixeira' || E.modal === 'subticket') return E.modal;
     if (E.aberta) return 'det';
     return 'pagina';
   }
@@ -2328,6 +2405,9 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
       case 'resp-escolher': E.filtroResp = v || ''; E.menu = null; E.folha = 1; desenhar(); break;
       case 'menu-mais': E.menu = E.menu === 'mais' ? null : 'mais'; desenhar(); break;
       case 'ajuda': E.menu = null; E.modal = 'ajuda'; E.modalDados = null; desenhar(); break;
+      // subticket achado pela pesquisa da lista: abre as informações dele; dali, o card da demanda
+      case 'ver-sub': E.menu = null; E.modal = 'subticket'; E.modalDados = { id, numero: v }; desenhar(); break;
+      case 'sub-abrir': E.modal = null; E.modalDados = null; abrirCard(id); break;
       case 'aj-ir': { const s = document.getElementById('aj-' + v); const c = document.querySelector('.ajuda .modal-body'); if (s && c) c.scrollTo({ top: s.offsetTop - c.offsetTop - 24, behavior: 'smooth' }); } break;
       case 'sobre': E.modal = 'sobre'; E.modalDados = null; E.sobreRev = false; E.sobreAlt = 0; desenhar(); break;
       case 'sobre-rev': {
@@ -2472,6 +2552,7 @@ ${E.usuario ? `<form class="linha-form" data-form="nota" novalidate>
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && (ev.target.classList.contains('linha-dem') || ev.target.classList.contains('postit'))) {
       ev.preventDefault(); abrirCard(Number(ev.target.dataset.id));
     }
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.classList && ev.target.classList.contains('tk-card')) { ev.preventDefault(); ev.target.click(); }
   });
 
   let tBusca;
